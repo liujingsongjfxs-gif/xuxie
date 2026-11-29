@@ -807,6 +807,9 @@ body.night .toast { background: var(--card-2); color: var(--ink); border: 1px so
 .boot-fallback h2 { font-family: var(--serif); font-size: 20px; margin: 0 0 10px; }
 .boot-fallback p { margin: 6px 0; color: var(--ink-2); }
 
+/* 全局：hidden 属性优先于任何 display 规则（.btn 的 flex 会盖掉它） */
+[hidden] { display: none !important; }
+
 </style>
 </head>
 <body>
