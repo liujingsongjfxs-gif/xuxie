@@ -1978,6 +1978,15 @@ function renderClassStage() {
   $('#classNext').addEventListener('click', () => advanceClassStage(false));
 
   const body = $('#classBody');
+  const PASS_CRITERIA = {
+    fill: '这一关算过的标准：8 句里写对 4 句（卡住用「先跳过」）。',
+    remix: '这一关算过的标准：8 句里 4 句能用（结构对 + 至少 6 词）。',
+    essay: '这一关算过的标准：两段各开头句原样、合计 ≥40 词；25 分钟到点自动收卷。',
+    mark: '这一关没有及格线：看命中几句、自评和机器差在哪一维。',
+  };
+  if (PASS_CRITERIA[stage.id]) {
+    body.insertAdjacentHTML('beforebegin', `<p class="hint" style="margin:-4px 0 10px">${PASS_CRITERIA[stage.id]}</p>`);
+  }
   if (stage.id === 'fill') renderClassFill(body, cls);
   if (stage.id === 'remix') renderClassRemix(body, cls);
   if (stage.id === 'essay') renderClassEssay(body, cls);
