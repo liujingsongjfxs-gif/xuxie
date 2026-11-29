@@ -2452,6 +2452,7 @@ function renderRead() {
     <button class="btn ${done ? 'ghost' : 'primary'} wide" id="readDone" style="margin-top:20px">
       ${done ? '已读完 · 去做拆解' : '我读完了，下一步'}
     </button>
+    <p class="hint" style="text-align:center;margin-top:8px">这一关只认一件事：你把全文读完了。点上面这个按钮就算过。</p>
   `;
 
   bindAccentSwitch();
@@ -2462,7 +2463,8 @@ function renderRead() {
     $('#zhToggle').classList.toggle('ghost');
   });
 
-  $('#playAll').addEventListener('click', () => playWholeText());
+  const playAllButton = $('#playAll');
+  if (playAllButton) playAllButton.addEventListener('click', () => playWholeText());
 
   screen().querySelectorAll('[data-act="keyspeak"]').forEach((node) => {
     node.addEventListener('click', (event) => {
@@ -2542,7 +2544,7 @@ function renderAnalysis() {
       `).join('')}
     </div>
     <button class="btn primary wide" id="submitQuiz" style="margin-top:8px">
-      ${submitted ? '看懂了 · 去跟读' : '交卷看解析'}
+      ${submitted ? '看懂了 · 去复述' : '交卷看解析'}
     </button>
   `;
 
@@ -2575,8 +2577,8 @@ function renderAnalysis() {
     <div class="card flat">
       ${(state.lesson.analysisZh || []).map((item) => `
         <div style="margin-bottom:10px">
-          <div style="font-size:13px;color:var(--gold);margin-bottom:2px">${esc(item.title)}</div>
-          <div style="font-size:13px;color:var(--text-2)">${esc(item.text)}</div>
+          <div style="font-size:13px;color:var(--accent);margin-bottom:2px">${esc(item.title)}</div>
+          <div style="font-size:13px;color:var(--ink-2)">${esc(item.text)}</div>
         </div>
       `).join('')}
     </div>`;
