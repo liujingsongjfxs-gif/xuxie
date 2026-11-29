@@ -1342,8 +1342,8 @@ function renderLadder() {
       <b>${done ? '✓' : level.no}${level.optional ? '·' : ''}</b>${level.name}
     </button>`;
   }).join('');
-  // 跟读要放音频；单文件版（没有音频）不显示入口，线上版照常显示
-  if (AUDIO_AVAILABLE) {
+  // 跟读要放音频，而且这一篇得真有逐句示范；单文件版/真题篇都不显示
+  if (AUDIO_AVAILABLE && shadowSentences().length) {
     track.insertAdjacentHTML('beforeend', `<button class="lv optional ${state.shadowOpen ? 'current' : ''}" id="ladderShadow">🎙 跟读</button>`);
     const shadowChip = track.querySelector('#ladderShadow');
     if (shadowChip) shadowChip.addEventListener('click', () => openShadow());
@@ -1428,6 +1428,11 @@ function renderHome() {
 
   screen().innerHTML = `
     ${practiceTabsMarkup()}
+    ${STUDENT ? `<div class="card flat" style="border-left:3px solid var(--accent);margin:0 0 12px">
+      <div style="font-size:13px;color:var(--ink-2)">专属练习 · 只练你自己的题</div>
+      <div style="font-family:var(--serif);font-size:20px;font-weight:600;margin-top:2px">${esc(STUDENT.name)}${STUDENT.grade ? " · " + esc(STUDENT.grade) : ""}</div>
+      ${STUDENT.lastScore ? `<div class="hint" style="margin-top:4px">上次：${esc(STUDENT.lastScore)}</div>` : ""}
+    </div>` : ""}
     <section class="hero">
       <span class="level-chip">${esc(lesson.level)}</span>
       <h2>${esc(lesson.title)}</h2>
