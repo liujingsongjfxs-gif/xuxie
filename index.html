@@ -854,6 +854,20 @@ body.night .toast { background: var(--card-2); color: var(--ink); border: 1px so
    规则跟 server/serve.py 的 analyse_continuation 对齐（同一套阈值），
    差别只标在 engine 字段里，页面会显示「本机自检」。 */
 const OFFLINE = !!(typeof window !== "undefined" && window.XUXIE_OFFLINE);
+
+/* 专属学生档案：构建时由 --student 注入；没有就是通用版 */
+const STUDENT = (function () {
+  const raw = window.XUXIE_STUDENT;
+  if (!raw || !raw.id) return null;
+  return {
+    id: String(raw.id),
+    name: String(raw.name || raw.id),
+    grade: String(raw.grade || ""),
+    lessonId: String(raw.lessonId || ""),
+    topicId: String(raw.topicId || ""),
+    lastScore: raw.lastScore || null,
+  };
+})();
 /* 两种离线要分开：
    · 单文件版（发给平板的 html）：没有音频，AUDIO_BASE 为 null
    · 线上版（GitHub Pages）：仍是 OFFLINE=true（没有服务端），但音频就放在同源目录，
@@ -1145,7 +1159,7 @@ const CLASS_TOPICS = [
 ];
 
 function currentTopic() {
-  const id = (state.class && state.class.topicId) || readClassDraft().topicId;
+  const id = (state.class && state.class.topicId) || readClassDraft().topicId || (STUDENT && STUDENT.topicId);
   // 默认就是 Blue Envelope：一节课只拿它练，不让学生在第一屏做选择
   return CLASS_TOPICS.find((topic) => topic.id === id) || CLASS_TOPICS.find((topic) => topic.id === "blue") || CLASS_TOPICS[0];
 }
@@ -1247,7 +1261,8 @@ function patchProgress(id, patch) {
 }
 
 function progressKey() {
-  return `xuxie:${state.lesson.id}:${state.deviceId}`;
+  const owner = STUDENT ? STUDENT.id : state.deviceId;   // 专属版：同一台平板换学生也不串进度
+  return `xuxie:${state.lesson.id}:${owner}`;
 }
 
 function scheduleServerSave() {
@@ -1353,6 +1368,7 @@ function goHome() {
 
 /* 打跟读：不占阶梯序号，从首页或底部导航点进来 */
 function openShadow() {
+  if (!shadowSentences().length) { toast('这篇没有配套示范音，跟读先跳过'); return; }
   state.levelIndex = -1;
   state.shadowOpen = true;
   renderTopbar();
@@ -1389,12 +1405,18 @@ function goLevel(index) {
 /* ------------------------------------------------------------------ */
 /* 首页                                                                */
 /* ------------------------------------------------------------------ */
+function shadowSentences() {
+  // 只有带示范音的学习篇才有逐句跟读；真题篇没有 sentences，别让它把首页弄崩
+  return (state.lesson && Array.isArray(state.lesson.sentences)) ? state.lesson.sentences : [];
+}
+
 function shadowSummary() {
   const passed = levelState('shadow').passed || {};
-  const total = (state.lesson && state.lesson.sentences.length) || 0;
-  const done = (state.lesson ? state.lesson.sentences : []).filter((s) => (passed[s.id] || 0) >= 3).length;
+  const sentences = shadowSentences();
+  if (!sentences.length) return '这篇没有配套示范音';
+  const done = sentences.filter((s) => (passed[s.id] || 0) >= 3).length;
   if (!done) return '听一句、录一句，练语感';
-  return `${done}/${total} 句已过`;
+  return `${done}/${sentences.length} 句已过`;
 }
 
 function renderHome() {
@@ -1427,7 +1449,7 @@ function renderHome() {
       已完成 ${doneCount}/${LEVELS.length} 关${doneCount >= LEVELS.length ? ' · 主线通关' : ` · 下一关：${nextLevel.sub}`}
     </div>
 
-    <button class="btn ghost wide" id="shadowBtn" style="margin-bottom:16px" ${AUDIO_AVAILABLE ? '' : 'hidden'}>
+    <button class="btn ghost wide" id="shadowBtn" style="margin-bottom:16px" ${AUDIO_AVAILABLE && shadowSentences().length ? '' : 'hidden'}>
       ${SHADOW_LEVEL.icon} 我想跟读 · 选修（${shadowSummary()}）
     </button>
 
@@ -3707,6 +3729,10 @@ async function boot() {
     const lessons = (window.XUXIE_OFFLINE.lessons || []);
     state.practiceLessons = lessons.filter((item) => item.mode === "practice");
     state.lesson = lessons.find((item) => item.mode !== "practice") || lessons[0];
+    if (STUDENT && STUDENT.lessonId) {
+      const own = lessons.find((item) => item.id === STUDENT.lessonId);
+      if (own) state.lesson = own;
+    }
     state.timings = null;
   } else {
     try {

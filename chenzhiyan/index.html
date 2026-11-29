@@ -1369,6 +1369,7 @@ function goHome() {
 
 /* 打跟读：不占阶梯序号，从首页或底部导航点进来 */
 function openShadow() {
+  if (!shadowSentences().length) { toast('这篇没有配套示范音，跟读先跳过'); return; }
   state.levelIndex = -1;
   state.shadowOpen = true;
   renderTopbar();
@@ -1405,12 +1406,18 @@ function goLevel(index) {
 /* ------------------------------------------------------------------ */
 /* 首页                                                                */
 /* ------------------------------------------------------------------ */
+function shadowSentences() {
+  // 只有带示范音的学习篇才有逐句跟读；真题篇没有 sentences，别让它把首页弄崩
+  return (state.lesson && Array.isArray(state.lesson.sentences)) ? state.lesson.sentences : [];
+}
+
 function shadowSummary() {
   const passed = levelState('shadow').passed || {};
-  const total = (state.lesson && state.lesson.sentences.length) || 0;
-  const done = (state.lesson ? state.lesson.sentences : []).filter((s) => (passed[s.id] || 0) >= 3).length;
+  const sentences = shadowSentences();
+  if (!sentences.length) return '这篇没有配套示范音';
+  const done = sentences.filter((s) => (passed[s.id] || 0) >= 3).length;
   if (!done) return '听一句、录一句，练语感';
-  return `${done}/${total} 句已过`;
+  return `${done}/${sentences.length} 句已过`;
 }
 
 function renderHome() {
@@ -1443,7 +1450,7 @@ function renderHome() {
       已完成 ${doneCount}/${LEVELS.length} 关${doneCount >= LEVELS.length ? ' · 主线通关' : ` · 下一关：${nextLevel.sub}`}
     </div>
 
-    <button class="btn ghost wide" id="shadowBtn" style="margin-bottom:16px" ${AUDIO_AVAILABLE ? '' : 'hidden'}>
+    <button class="btn ghost wide" id="shadowBtn" style="margin-bottom:16px" ${AUDIO_AVAILABLE && shadowSentences().length ? '' : 'hidden'}>
       ${SHADOW_LEVEL.icon} 我想跟读 · 选修（${shadowSummary()}）
     </button>
 
