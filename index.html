@@ -1850,6 +1850,7 @@ function classState() {
     state.class = {
       stage: draft.stage || 0,
       stageStartedAt: Date.now(),
+      classStartedAt: draft.classStartedAt || 0,
       fill: draft.fill || {},
       remix: draft.remix || {},
       essayP1: draft.essayP1 || "",
@@ -1931,6 +1932,10 @@ function renderClassHome() {
     classState();
     state.class.stage = stageIndex;
     state.class.stageStartedAt = Date.now();
+    if (!state.class.classStartedAt) {
+      state.class.classStartedAt = Date.now();
+      saveClassDraft({ classStartedAt: state.class.classStartedAt });
+    }
     track("class_start", { stage: CLASS_STAGES[stageIndex].id });
     renderClassStage();
   });
@@ -1964,6 +1969,7 @@ function renderClassStage() {
       <div>
         <div class="label">${stage.name} · 建议 ${stage.minutes} 分钟</div>
         <div class="clock" id="classClock">${String(stage.minutes).padStart(2, "0")}:00</div>
+        <div class="hint" id="classTotal" style="margin-top:2px"></div>
       </div>
       <button class="btn ghost small" id="classNext">下一段 ›</button>
     </div>
@@ -1987,6 +1993,12 @@ function startClassClock(stage) {
   const endsAt = cls.stageStartedAt + stage.minutes * 60 * 1000;
   const tick = () => {
     const left = Math.max(0, Math.round((endsAt - Date.now()) / 1000));
+    const totalNode = document.getElementById('classTotal');
+    if (totalNode && cls.classStartedAt) {
+      const usedMin = Math.round((Date.now() - cls.classStartedAt) / 60000);
+      const leftMin = Math.max(0, 60 - usedMin);
+      totalNode.textContent = `整节课已用 ${usedMin} 分钟 · 还剩 ${leftMin} 分钟`;
+    }
     const clock = document.getElementById('classClock');
     if (clock) {
       clock.textContent = `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
@@ -1994,7 +2006,13 @@ function startClassClock(stage) {
     }
     if (left <= 0) {
       clearInterval(cls.intervalId);
-      toast('这一段时间到了，可以点「下一段」', 2600);
+      if (stage.id === 'essay') {
+        toast('时间到，自动收卷', 3000);
+        const submit = document.getElementById('essaySubmit');
+        if (submit) setTimeout(() => submit.click(), 1200);
+      } else {
+        toast('这一段时间到了，可以点「下一段」', 2600);
+      }
     }
   };
   tick();
@@ -2079,6 +2097,7 @@ function renderClassFill(body, cls) {
       </div>`;
     }).join("")}
     <button class="btn primary wide" id="fillDone">${filled}/8 句写对 · 下一段</button>
+    <button class="btn ghost wide" id="fillSkip" style="margin-top:8px">先跳过这一段（老师用）</button>
   `;
 
   bindTopicSwitch();
@@ -2119,9 +2138,10 @@ function renderClassFill(body, cls) {
 
   $('#fillDone').addEventListener('click', () => {
     const count = SKELETON.filter((item) => markerHits(cls.fill[item.id], item)).length;
-    if (count < 4) { toast(`才写对 ${count} 句，至少 4 句再往下`); return; }
+    if (count < 4) { toast(`才写对 ${count} 句，至少 4 句再往下；急的话用下面的「先跳过」`); return; }
     advanceClassStage();
   });
+  $('#fillSkip').addEventListener('click', () => advanceClassStage());
 }
 
 /* 第二段练：同一句骨架，换成本篇的人物和场景 */
@@ -2144,6 +2164,7 @@ function renderClassRemix(body, cls) {
       </div>`;
     }).join("")}
     <button class="btn primary wide" id="remixDone">${done}/8 句可用 · 去成篇</button>
+    <button class="btn ghost wide" id="remixSkip" style="margin-top:8px">先跳过这一段（老师用）</button>
   `;
 
   bindTopicSwitch();
@@ -2160,9 +2181,10 @@ function renderClassRemix(body, cls) {
 
   $('#remixDone').addEventListener('click', () => {
     const count = SKELETON.filter((item) => markerHits(cls.remix[item.id], item) && countWords(cls.remix[item.id]) >= 6).length;
-    if (count < 4) { toast(`才 ${count} 句能用，至少 4 句`); return; }
+    if (count < 4) { toast(`才 ${count} 句能用，至少 4 句；急的话用下面的「先跳过」`); return; }
     advanceClassStage();
   });
+  $('#remixSkip').addEventListener('click', () => advanceClassStage());
 }
 
 /* 第三段：直接两段成篇，素材可选 */
