@@ -1,0 +1,3784 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#0E1013">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>续写练习 · The Blue Envelope</title>
+<style>
+/* 续写练习 · 视觉
+   默认「羊皮卷」白天版：米黄纸、褐墨、赭石色强调；夜里可切「夜读」深色。
+   英文用衬线（像教材/旧书），中文用系统黑体。
+
+   跟读高亮的两条硬规矩（2026-11-27 改）：
+   1. 高亮**不改字重、不加阴影、不加 padding**——任何一个都会让行内文字重新排版，
+      看起来就是「一闪一闪」；
+   2. 颜色切换**不加 transition**——逐词高亮是每帧都在换词，渐变等于拖影。 */
+
+:root {
+  --paper: #F3E8D2;
+  --paper-deep: #EBDFC6;
+  --card: #FBF4E6;
+  --card-2: #F0E4CD;
+  --ink: #33261A;
+  --ink-2: #5C4933;
+  --ink-3: #8C7758;
+  --rule: #DCC9A6;
+  --rule-soft: #E7DAC0;
+  --accent: #A45B24;
+  --accent-ink: #FDF6E8;
+  --accent-soft: rgba(164, 91, 36, 0.12);
+  --marker: #E9C77A;
+  --good: #5B7A3E;
+  --good-soft: rgba(91, 122, 62, 0.12);
+  --bad: #A63D2F;
+  --bad-soft: rgba(166, 61, 47, 0.1);
+  --shadow: 0 6px 18px rgba(80, 55, 25, 0.08);
+  --radius: 16px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --serif: "Iowan Old Style", "Palatino Linotype", Georgia, "Times New Roman", serif;
+  --sans: -apple-system, "PingFang SC", "Helvetica Neue", "Noto Sans SC", sans-serif;
+}
+
+/* 夜读：只在用户主动切换时启用 */
+body.night {
+  --paper: #17130F;
+  --paper-deep: #1E1913;
+  --card: #221B15;
+  --card-2: #2B231B;
+  --ink: #F0E4CE;
+  --ink-2: #CBB89A;
+  --ink-3: #93805F;
+  --rule: #3A2F24;
+  --rule-soft: #2E251C;
+  --accent: #D99A5C;
+  --accent-ink: #1A1206;
+  --accent-soft: rgba(217, 154, 92, 0.14);
+  --marker: #8A6A32;
+  --good: #8FBF6A;
+  --good-soft: rgba(143, 191, 106, 0.12);
+  --bad: #E08573;
+  --bad-soft: rgba(224, 133, 115, 0.12);
+  --shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.6;
+  overscroll-behavior-y: contain;
+}
+
+/* 纸纹：两层极淡的斜纹 + 一块暖色晕，不用图片 */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background:
+    radial-gradient(120% 80% at 10% 0%, rgba(255, 255, 255, 0.35), transparent 60%),
+    repeating-linear-gradient(102deg, rgba(120, 90, 50, 0.022) 0 2px, transparent 2px 5px),
+    repeating-linear-gradient(12deg, rgba(120, 90, 50, 0.018) 0 1px, transparent 1px 6px);
+}
+body.night::before { opacity: 0.35; }
+
+body { min-height: 100vh; }
+
+/* ---------- 顶栏 ---------- */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: calc(var(--safe-top) + 12px) 16px 10px;
+  background: linear-gradient(180deg, var(--paper) 70%, rgba(243, 232, 210, 0));
+  backdrop-filter: blur(10px);
+}
+body.night .topbar {
+  background: linear-gradient(180deg, var(--paper) 70%, rgba(23, 19, 15, 0));
+}
+.topbar-main { flex: 1; min-width: 0; }
+.kicker {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: var(--accent);
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.top-title {
+  margin: 2px 0 0;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.top-right { font-size: 12px; color: var(--ink-3); }
+.icon-btn {
+  width: 34px; height: 34px;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 22px;
+  line-height: 1;
+  padding: 0 0 3px;
+  cursor: pointer;
+}
+.icon-btn:active { background: var(--card-2); }
+
+/* ---------- 主区 ---------- */
+.screen {
+  padding: 4px 16px calc(112px + var(--safe-bottom));
+  max-width: 720px;
+  margin: 0 auto;
+  animation: fade 0.22s ease;
+}
+@keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+h2.section {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-3);
+  letter-spacing: 0.1em;
+  margin: 26px 0 10px;
+  text-transform: uppercase;
+}
+h3.card-title {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0 0 6px;
+  letter-spacing: -0.01em;
+}
+p.lede { color: var(--ink-2); font-size: 13.5px; margin: 0 0 14px; }
+.hint { color: var(--ink-3); font-size: 12.5px; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--rule-soft);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 12px;
+  box-shadow: var(--shadow);
+}
+.card.flat { background: var(--card-2); box-shadow: none; }
+
+/* ---------- 首页 ---------- */
+.hero {
+  border-radius: 18px;
+  padding: 20px;
+  margin: 6px 0 16px;
+  background:
+    radial-gradient(120% 100% at 0% 0%, rgba(164, 91, 36, 0.1), transparent 58%),
+    var(--card);
+  border: 1px solid var(--rule);
+  box-shadow: var(--shadow);
+}
+.hero .level-chip {
+  display: inline-block;
+  font-size: 11px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid rgba(164, 91, 36, 0.3);
+}
+.hero h2 {
+  font-family: var(--serif);
+  font-size: 27px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  margin: 12px 0 4px;
+  line-height: 1.2;
+}
+.hero .zh { color: var(--ink-2); font-size: 13px; }
+.hero .summary { color: var(--ink-2); font-size: 13px; margin: 12px 0 0; }
+.hero .meta { display: flex; gap: 14px; margin-top: 14px; font-size: 12px; color: var(--ink-3); }
+
+.steps { display: flex; flex-direction: column; gap: 8px; }
+.step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  background: var(--card);
+  border: 1px solid var(--rule-soft);
+  border-radius: 14px;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+.step:active { transform: scale(0.985); }
+.step.locked { opacity: 0.55; cursor: default; }
+.step.done { border-color: rgba(91, 122, 62, 0.4); }
+.step.current { border-color: var(--accent); background: linear-gradient(180deg, var(--accent-soft), transparent), var(--card); }
+.step-badge {
+  width: 30px; height: 30px;
+  border-radius: 9px;
+  display: grid; place-items: center;
+  font-size: 12px; font-weight: 700;
+  background: var(--card-2);
+  color: var(--ink-2);
+  flex: none;
+}
+.step.done .step-badge { background: var(--good-soft); color: var(--good); }
+.step.current .step-badge { background: var(--accent); color: var(--accent-ink); }
+.step-body { flex: 1; min-width: 0; }
+.step-name { font-size: 14.5px; font-weight: 500; }
+.step-sub { font-size: 12px; color: var(--ink-3); margin-top: 1px; }
+.step-tail { font-size: 12px; color: var(--ink-3); flex: none; }
+
+/* ---------- 原文 ---------- */
+.para-en {
+  font-family: var(--serif);
+  font-size: 17.5px;
+  line-height: 1.75;
+  color: var(--ink);
+  margin: 0 0 10px;
+}
+.para-zh {
+  font-size: 13px;
+  color: var(--ink-2);
+  line-height: 1.7;
+  padding-left: 12px;
+  border-left: 2px solid var(--rule);
+  margin: 0 0 18px;
+  display: none;
+}
+body.show-zh .para-zh { display: block; }
+
+.quote-line {
+  font-family: var(--serif);
+  font-size: 15.5px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid rgba(164, 91, 36, 0.22);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin: 8px 0;
+}
+
+/* ---------- 跟读 ---------- */
+.shadow-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 4px 0 6px;
+}
+.shadow-count { font-size: 12px; color: var(--ink-3); }
+.shadow-count b { color: var(--accent); font-size: 16px; font-weight: 700; }
+
+.shadow-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+.shadow-sub .hint { flex: 1; min-width: 0; }
+.shadow-sub .seg { flex: none; }
+
+.sent {
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--card);
+  border: 1px solid var(--rule-soft);
+  margin-bottom: 10px;
+  box-shadow: var(--shadow);
+}
+.sent.passed { border-color: rgba(91, 122, 62, 0.35); }
+.sent.recording { border-color: var(--bad); }
+.sent.key { border-left: 3px solid var(--accent); }
+.sent.key .sent-en { font-weight: 600; }
+
+.sent-idx { font-size: 10.5px; color: var(--ink-3); letter-spacing: 0.1em; }
+.sent-en {
+  font-family: var(--serif);
+  font-size: 17.5px;
+  line-height: 1.65;
+  margin: 4px 0 2px;
+  color: var(--ink);
+}
+.sent-zh { font-size: 12.5px; color: var(--ink-3); margin-bottom: 10px; }
+.sent-actions { display: flex; align-items: center; gap: 8px; }
+.btn {
+  border: 1px solid var(--rule);
+  background: var(--card-2);
+  color: var(--ink);
+  border-radius: 10px;
+  padding: 8px 13px;
+  font-size: 13px;
+  font-family: var(--sans);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.btn:active { opacity: 0.75; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+.btn.ghost { background: transparent; }
+.btn.rec.on { background: var(--bad); border-color: var(--bad); color: #FFF6EC; }
+.btn:disabled { opacity: 0.45; }
+.btn.wide { width: 100%; justify-content: center; padding: 13px; font-size: 15px; border-radius: 12px; }
+.btn.small { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
+
+.dots { display: flex; gap: 5px; margin-left: auto; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--rule); }
+.dot.on { background: var(--good); }
+
+/* ---------- 词级跟读（唱K式高亮） ---------- */
+.words { line-height: 1.85; }
+
+/* 所有词一律同字重、同 padding：高亮只换底色，绝不改排版 */
+.w {
+  cursor: pointer;
+  padding: 0 1px;
+  border-radius: 3px;
+  transition: none;
+}
+/* 念过的词：墨色变浅，像铅笔划过的旧痕 */
+.w.done { color: var(--ink-3); }
+/* 正在念的词：底色像荧光笔，字色回到最深的墨；不加粗、不加阴影 */
+.w.on {
+  color: var(--ink);
+  background: var(--marker);
+}
+body.night .w.on { color: #17130F; }
+
+/* ---------- 原文页的重点句 ---------- */
+.keysent {
+  background: var(--card);
+  border: 1px solid var(--rule-soft);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 14px 14px 0;
+  padding: 13px 14px;
+  margin-bottom: 10px;
+  box-shadow: var(--shadow);
+}
+.keysent-text {
+  font-family: var(--serif);
+  font-size: 17.5px;
+  line-height: 1.65;
+  font-weight: 600;
+  color: var(--ink);
+}
+.keysent-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+.keysent-actions .hint { flex: 1; min-width: 0; }
+
+/* 连读播放条 */
+.nowbar {
+  position: sticky;
+  top: calc(var(--safe-top) + 54px);
+  z-index: 15;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  margin: 0 0 14px;
+  background: var(--card);
+  border: 1px solid var(--accent);
+  border-radius: 14px;
+  box-shadow: 0 8px 22px rgba(80, 55, 25, 0.16);
+}
+body.night .nowbar { box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5); }
+.nowbar-main { flex: 1; min-width: 0; }
+.nowbar-meta { font-size: 10.5px; letter-spacing: 0.12em; color: var(--accent); margin-bottom: 4px; }
+.nowbar-text { font-family: var(--serif); font-size: 16.5px; line-height: 1.7; color: var(--ink); }
+.nowbar[hidden] { display: none !important; }
+
+/* ---------- 选择题 ---------- */
+.q { margin-bottom: 20px; }
+.q-title { font-size: 14.5px; font-weight: 500; margin-bottom: 10px; line-height: 1.5; }
+.opt {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 11px 13px;
+  border: 1px solid var(--rule-soft);
+  border-radius: 12px;
+  background: var(--card);
+  margin-bottom: 8px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.opt .mark {
+  width: 20px; height: 20px; flex: none;
+  border-radius: 50%;
+  border: 1px solid var(--rule);
+  display: grid; place-items: center;
+  font-size: 11px; color: var(--ink-3);
+}
+.opt.picked { border-color: var(--accent); color: var(--ink); }
+.opt.picked .mark { border-color: var(--accent); color: var(--accent); }
+.opt.right { border-color: rgba(91, 122, 62, 0.6); background: var(--good-soft); color: var(--ink); }
+.opt.right .mark { border-color: var(--good); color: var(--good); }
+.opt.wrong { border-color: rgba(166, 61, 47, 0.55); background: var(--bad-soft); }
+.opt.wrong .mark { border-color: var(--bad); color: var(--bad); }
+.why {
+  font-size: 12.5px;
+  color: var(--ink-2);
+  background: var(--accent-soft);
+  border-left: 2px solid var(--accent);
+  padding: 8px 10px;
+  border-radius: 0 8px 8px 0;
+  margin-top: 6px;
+}
+
+/* ---------- 输入 ---------- */
+textarea.write, input.write {
+  width: 100%;
+  background: var(--paper-deep);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 15.5px;
+  line-height: 1.7;
+  padding: 12px;
+  resize: vertical;
+  min-height: 92px;
+}
+input.write { font-family: var(--sans); font-size: 15px; min-height: 0; padding: 11px 12px; }
+textarea.write:focus, input.write:focus { outline: none; border-color: var(--accent); }
+textarea.write::placeholder, input.write::placeholder { color: var(--ink-3); }
+.wc { font-size: 11.5px; color: var(--ink-3); text-align: right; margin-top: 4px; }
+.wc b { color: var(--accent); }
+
+.pattern-example {
+  font-family: var(--serif);
+  font-size: 14.5px;
+  color: var(--accent);
+  margin: 8px 0 10px;
+  padding-left: 10px;
+  border-left: 2px solid rgba(164, 91, 36, 0.45);
+}
+.pattern-template { font-size: 14px; color: var(--ink-2); font-family: var(--serif); }
+
+/* ---------- 批改 ---------- */
+.score-hero {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 18px;
+  background: radial-gradient(110% 120% at 0% 0%, var(--accent-soft), transparent 60%), var(--card);
+  border: 1px solid var(--rule);
+  margin-bottom: 14px;
+  box-shadow: var(--shadow);
+}
+.score-num { font-size: 46px; font-weight: 700; line-height: 1; color: var(--accent); letter-spacing: -0.03em; }
+.score-band { font-size: 13px; color: var(--ink-2); }
+.score-band b { color: var(--ink); font-size: 15px; display: block; }
+
+.bars { display: grid; gap: 9px; margin: 14px 0 4px; }
+.bar-row { display: grid; grid-template-columns: 44px 1fr 34px; align-items: center; gap: 10px; font-size: 12.5px; color: var(--ink-2); }
+.bar { height: 6px; border-radius: 99px; background: var(--card-2); overflow: hidden; }
+.bar > i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #C08A45, var(--accent)); }
+
+.issue {
+  border: 1px solid var(--rule-soft);
+  border-left: 3px solid var(--bad);
+  border-radius: 0 12px 12px 0;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.issue.better { border-left-color: var(--accent); }
+.issue-title { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+.issue-detail { font-size: 13px; color: var(--ink-2); }
+.issue-fix { font-size: 13px; color: var(--good); margin-top: 6px; }
+.issue-fix::before { content: "→ "; }
+
+.pill-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pill {
+  font-size: 11.5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--card-2);
+  color: var(--ink-2);
+  border: 1px solid var(--rule-soft);
+}
+.pill.good { color: var(--good); border-color: rgba(91, 122, 62, 0.35); background: var(--good-soft); }
+
+.markdown { font-size: 13.5px; color: var(--ink-2); line-height: 1.75; white-space: pre-wrap; }
+.markdown strong { color: var(--ink); }
+
+/* ---------- 底部阶梯 ---------- */
+.ladder {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 30;
+  padding: 8px 0 calc(6px + var(--safe-bottom));
+  background: linear-gradient(0deg, var(--paper) 72%, rgba(243, 232, 210, 0));
+  backdrop-filter: blur(8px);
+}
+body.night .ladder { background: linear-gradient(0deg, var(--paper) 72%, rgba(23, 19, 15, 0)); }
+.ladder-track {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 0 16px 4px;
+  scrollbar-width: none;
+}
+.ladder-track::-webkit-scrollbar { display: none; }
+.lv {
+  flex: none;
+  min-width: 44px;
+  padding: 6px 10px 7px;
+  border-radius: 11px;
+  border: 1px solid var(--rule-soft);
+  background: var(--card);
+  color: var(--ink-3);
+  font-size: 11.5px;
+  text-align: center;
+  cursor: pointer;
+  font-family: var(--sans);
+}
+.lv b { display: block; font-size: 13px; color: var(--ink-2); margin-bottom: 1px; }
+.lv.done { border-color: rgba(91, 122, 62, 0.4); }
+.lv.done b { color: var(--good); }
+.lv.current { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.lv.current b { color: var(--accent); }
+.lv.locked { opacity: 0.45; }
+
+/* ---------- 浮层 ---------- */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(96px + var(--safe-bottom));
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 13px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  z-index: 60;
+  animation: pop 0.2s ease;
+  max-width: 86vw;
+  text-align: center;
+}
+body.night .toast { background: var(--card-2); color: var(--ink); border: 1px solid var(--rule); }
+@keyframes pop { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+.sheet {
+  position: fixed; inset: 0;
+  background: rgba(40, 28, 15, 0.35);
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  animation: fade 0.18s ease;
+}
+.sheet[hidden], .toast[hidden] { display: none !important; }
+
+.sheet-inner {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  background: var(--card);
+  border-radius: 20px 20px 0 0;
+  border-top: 1px solid var(--rule);
+  padding: 20px 18px calc(24px + var(--safe-bottom));
+  max-height: 78vh;
+  overflow-y: auto;
+}
+
+.spinner {
+  width: 18px; height: 18px;
+  border: 2px solid var(--rule);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  display: inline-block;
+  vertical-align: -4px;
+  margin-right: 8px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.timer { font-family: var(--serif); font-size: 13px; color: var(--ink-3); }
+.timer.warn { color: var(--bad); }
+
+/* 口音切换 */
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--card);
+}
+.seg button {
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 12px;
+  font-family: var(--sans);
+  padding: 7px 11px;
+  cursor: pointer;
+}
+.seg button.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+@media (min-width: 640px) {
+  .screen { padding-left: 24px; padding-right: 24px; }
+  .hero h2 { font-size: 32px; }
+}
+
+/* ---------------- 模式切换 / 练习模式 ---------------- */
+.mode-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  background: var(--card-2);
+  border: 1px solid var(--rule-soft);
+  border-radius: 12px;
+  margin: 4px 0 16px;
+}
+.mode-tabs button {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-family: var(--sans);
+  font-size: 13px;
+  padding: 9px 8px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.mode-tabs button.on {
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: var(--shadow);
+}
+
+.exam-card {
+  background: var(--card);
+  border: 1px solid var(--rule-soft);
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 12px;
+  box-shadow: var(--shadow);
+}
+.exam-card .exam-source {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+  font-weight: 600;
+}
+.exam-card h3 {
+  font-family: var(--serif);
+  font-size: 19px;
+  font-weight: 600;
+  margin: 6px 0 4px;
+  letter-spacing: -0.01em;
+}
+.exam-card .exam-meta { font-size: 12px; color: var(--ink-3); }
+.exam-card .exam-openings { margin: 10px 0 12px; }
+.exam-card .exam-openings div {
+  font-family: var(--serif);
+  font-size: 13.5px;
+  color: var(--ink-2);
+  padding: 4px 0 4px 10px;
+  border-left: 2px solid var(--rule);
+  margin-bottom: 6px;
+}
+
+.countdown {
+  position: sticky;
+  background-color: var(--card);
+  top: calc(var(--safe-top) + 50px);
+  z-index: 16;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: var(--card);
+  border: 1px solid var(--rule);
+  box-shadow: var(--shadow);
+}
+.countdown .clock {
+  font-family: var(--serif);
+  font-size: 24px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.countdown .clock.warn { color: var(--bad); }
+.countdown .label { font-size: 11.5px; color: var(--ink-3); }
+
+.practice-text {
+  font-family: var(--serif);
+  font-size: 16.5px;
+  line-height: 1.75;
+  margin: 0 0 12px;
+}
+
+/* 底部导航里的「跟读」独立入口：跟关卡分开看 */
+.lv.optional {
+  border-style: dashed;
+  color: var(--ink-3);
+}
+.lv.optional.current {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* 课堂：示范句折叠区 + 词块按钮 */
+.demo-box {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  border: 1px dashed rgba(164, 91, 36, 0.4);
+}
+.demo-box[hidden] { display: none !important; }
+.pill[data-bank] { cursor: pointer; }
+.pill[data-bank]:active { background: var(--accent-soft); color: var(--accent); }
+
+/* 六维自评：一行一个维度，右边三个分数按钮 */
+.self-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px dashed var(--rule-soft);
+}
+.self-row:last-of-type { border-bottom: 0; }
+.self-name { width: 34px; flex: none; font-size: 13px; font-weight: 600; }
+.self-btns { display: inline-flex; border: 1px solid var(--rule); border-radius: 9px; overflow: hidden; flex: none; }
+.self-btns button {
+  border: 0; background: transparent; color: var(--ink-3);
+  font-size: 12.5px; padding: 5px 11px; cursor: pointer;
+}
+.self-btns button.on { background: var(--accent); color: #FDF6E8; font-weight: 600; }
+
+/* 自评 vs 机器 对照 */
+.cmp-head, .cmp-row {
+  display: grid;
+  grid-template-columns: 1.4fr .6fr .6fr .5fr;
+  gap: 4px;
+  font-size: 12.5px;
+  padding: 4px 0;
+}
+.cmp-head { color: var(--ink-3); border-bottom: 1px solid var(--rule-soft); margin-top: 6px; }
+.cmp-row { border-bottom: 1px dashed var(--rule-soft); }
+.cmp-row:last-child { border-bottom: 0; }
+.cmp-row.gap { color: var(--bad); font-weight: 600; }
+.cmp-head .center, .cmp-row .center { text-align: center; }
+
+/* 脚本没跑起来时的兜底内容；正常启动后由 app.js 隐藏 */
+.boot-fallback {
+  max-width: 640px;
+  margin: 40px auto;
+  padding: 20px 22px;
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--ink);
+}
+.boot-fallback h2 { font-family: var(--serif); font-size: 20px; margin: 0 0 10px; }
+.boot-fallback p { margin: 6px 0; color: var(--ink-2); }
+
+</style>
+</head>
+<body>
+<div id="bootFallback" class="boot-fallback">
+  <h2>续写练习 · 单文件版</h2>
+  <p>如果你看到这一段、下面却是空白：说明这个页面没有连上脚本，可能不是用浏览器打开的。</p>
+  <p><b>怎么办：</b>把文件拖进 Chrome / 华为浏览器打开，不要用「文件预览」或文档查看器。</p>
+  <p>备用内容（纯静态，一定能看）：同一份文件旁边那份 <b>读后续写-课堂讲义-静态版.html</b>。</p>
+</div>
+
+<!-- 顶部：只在练习页显示返回；首页显示课程名 -->
+<header id="topbar" class="topbar">
+  <button id="backBtn" class="icon-btn" aria-label="返回" hidden>‹</button>
+  <div class="topbar-main">
+    <div id="topKicker" class="kicker">READ → SPEAK → WRITE</div>
+    <h1 id="topTitle" class="top-title">续写练习</h1>
+  </div>
+  <button id="themeBtn" class="icon-btn" aria-label="切换白天 / 夜读">☾</button>
+  <div id="topRight" class="top-right"></div>
+</header>
+
+<main id="screen" class="screen"><!-- 由 app.js 渲染 --></main>
+
+<!-- 底部：阶梯导航（8 级） -->
+<nav id="ladder" class="ladder" aria-label="练习阶梯">
+  <div class="ladder-track" id="ladderTrack"><!-- 由 app.js 渲染 --></div>
+</nav>
+
+<div id="toast" class="toast" hidden></div>
+<div id="sheet" class="sheet" hidden><div class="sheet-inner" id="sheetInner"></div></div>
+
+<script>window.XUXIE_OFFLINE = {"lessons":[{"id":"lesson-001","title":"The Blue Envelope","titleZh":"蓝色信封","level":"入门 · 叙事类","genre":"人物情感 / 承诺","minutes":62,"wordCount":268,"summaryZh":"祖父留下一封蓝色信封，嘱托 Daniel 在一场秋雨之后送给柳树街的 Lee 太太。信在雨里丢了，Daniel 一路找回去，最后交到 Lee 太太手里——那是一场迟到六十年的道歉。","paragraphs":[{"zh":"Daniel 从来不太会守承诺，但这一次不一样。去年春天去世的祖父，留下一个封好的蓝色信封，只有一句交代：「把它交给柳树街的 Lee 太太。等十一月的第一场雨。」Daniel 觉得奇怪，但他答应了。","en":"Daniel had never been good at keeping promises, but this one mattered. His grandfather, who had passed away last spring, had left him a sealed blue envelope with a single instruction: \"Give this to Mrs. Lee on Willow Street. Not before the first rain of November.\" Daniel thought it was strange, but he had promised."},{"zh":"于是，当十一月最初的冰冷却雨点敲上他的窗，Daniel 把信封仔细叠好，塞进外套口袋，骑车冲进雨里。路面很快积了水，风大得他几乎握不住车把。拐弯的时候，车轮打滑，他连人带车摔进路边，膝盖火辣辣地疼。他咬着牙爬起来，接着骑——他甚至没有想起来摸一摸口袋。","en":"So when the first icy drops of November hit his window, Daniel folded the envelope carefully, tucked it into his coat pocket and rode off into the rain. Water soon covered the road, and the wind was so strong that he could hardly hold the handlebars. At the corner his wheels slid, and he went down hard, his knee burning. He gritted his teeth, got up and rode on. He did not even think to check his pocket."},{"zh":"到柳树街的时候，雨小了一点。他把手伸进口袋——空的。口袋底部有一个被磨破的洞。Daniel 站在雨里，心一点点沉下去。一个小时前他在什么地方摔倒过？信封掉在了哪一段路上？他掉头往回骑，眼睛扫过每一片水洼、每一处下水道的铁栅栏。路过的行人举着伞匆匆走开，没有一个人停下来。","en":"By the time he reached Willow Street, the rain had eased a little. He reached into his pocket. It was empty. There was a worn hole at the bottom. Daniel stood in the rain and felt his heart sink. Where had he fallen an hour ago? Which stretch of road had swallowed the envelope? He turned around and rode back, his eyes sweeping every puddle and every iron grating in the gutter. Passers-by hurried past with umbrellas, and nobody stopped."},{"zh":"六十五号门牌前，他最后一次停下车。门廊下坐着一位白发老人，膝盖上放着一只旧木箱。就在他准备道歉、准备转身离开的时候，老人抬起眼睛，从那只木箱里拿出一个东西——一个湿透的、沾着泥的、蓝色的信封。","en":"In front of number sixty-five he stopped for the last time. An old woman with white hair was sitting under the porch, an old wooden box on her knees. Just as he was about to apologise and turn away, she raised her eyes and took something out of the box: a wet, muddy, blue envelope."}],"openings":{"p1":"Daniel's heart sank when he touched his empty pocket.","p2":"When Mrs. Lee finally opened the door, she saw the wet, muddy envelope in Daniel's hand."},"sentences":[{"id":"s1","en":"Daniel had never been good at keeping promises, but this one mattered.","zh":"Daniel 从来不太会守承诺，但这一次不一样。","key":true},{"id":"s2","en":"His grandfather had left him a sealed blue envelope with a single instruction.","zh":"祖父给他留下一个封好的蓝色信封，只有一句交代。","key":false},{"id":"s3","en":"So when the first icy drops of November hit his window, Daniel rode off into the rain.","zh":"于是十一月的第一场冷雨敲上窗时，Daniel 骑车冲进雨里。","key":true},{"id":"s4","en":"Water soon covered the road, and the wind was so strong that he could hardly hold the handlebars.","zh":"路面很快积水，风大得他几乎握不住车把。","key":false},{"id":"s5","en":"At the corner his wheels slid, and he went down hard, his knee burning.","zh":"拐弯时车轮打滑，他重重摔了下去，膝盖火辣辣地疼。","key":true},{"id":"s6","en":"He gritted his teeth, got up and rode on.","zh":"他咬咬牙，爬起来继续骑。","key":false},{"id":"s7","en":"He did not even think to check his pocket.","zh":"他甚至没想起来摸一摸口袋。","key":true},{"id":"s8","en":"By the time he reached Willow Street, the rain had eased a little.","zh":"到柳树街时，雨小了一点。","key":false},{"id":"s9","en":"He reached into his pocket. It was empty.","zh":"他把手伸进口袋——空的。","key":true},{"id":"s10","en":"There was a worn hole at the bottom.","zh":"口袋底部有一个磨破的洞。","key":false},{"id":"s11","en":"Daniel stood in the rain and felt his heart sink.","zh":"Daniel 站在雨里，心一点点沉下去。","key":true},{"id":"s12","en":"Which stretch of road had swallowed the envelope?","zh":"信封掉在了哪一段路上？","key":false},{"id":"s13","en":"He turned around and rode back, his eyes sweeping every puddle.","zh":"他掉头往回骑，眼睛扫过每一片水洼。","key":false},{"id":"s14","en":"Passers-by hurried past with umbrellas, and nobody stopped.","zh":"行人举着伞匆匆走过，没有一个人停下来。","key":false},{"id":"s15","en":"In front of number sixty-five he stopped for the last time.","zh":"在六十五号门前，他最后一次停下车。","key":false},{"id":"s16","en":"An old woman with white hair was sitting under the porch, an old wooden box on her knees.","zh":"门廊下坐着一位白发老人，膝盖上放着一只旧木箱。","key":true},{"id":"s17","en":"Just as he was about to apologise and turn away, she took something out of the box.","zh":"就在他准备道歉、准备转身时，她从箱子里拿出了什么东西。","key":true},{"id":"s18","en":"It was a wet, muddy, blue envelope.","zh":"那是一个湿透的、沾着泥的蓝色信封。","key":true}],"analysis":[{"q":"故事里有几个主要人物？","options":["Daniel 和妈妈","Daniel、祖父（已故）和 Lee 太太","Daniel 和他的同学","只有 Daniel"],"answer":1,"why":"祖父只在信里出现，但他是整件事的起因；Lee 太太是收信人，也是最后一段必须出场的人。"},{"q":"祖父对送信的附加条件是什么？","options":["必须在生日当天送到","不能告诉任何人","要等十一月第一场雨之后","必须在白天送到"],"answer":2,"why":"原文 instruction 里写的是「Not before the first rain of November」，续写里这条条件决定了时间与天气。"},{"q":"信是在什么地方丢的？","options":["家门口","柳树街口","拐弯摔倒的那一段路上","木箱里"],"answer":2,"why":"摔倒时膝盖受伤，他「甚至没想起来摸口袋」，口袋底部还有磨破的洞——三处证据都指向摔倒处。"},{"q":"下面哪一个是原文埋下、续写里必须兑现的伏笔？","options":["祖母的旧照片","红衣女孩","口袋底部的破洞","Daniel 的自行车牌子"],"answer":2,"why":"破洞解释了「为什么会掉」；续写第一段如果写他「摸了摸口袋，空的」，这条伏笔就兑现了，逻辑才闭合。"},{"q":"信封最后在谁手里？为什么这个安排合理？","options":["在 Daniel 手里——他去买了一封新的","在 Lee 太太的木箱里——她捡到了","在垃圾桶里——找不到了","在祖父的坟前"],"answer":1,"why":"老人坐在 65 号门廊、膝上放着旧木箱、从箱子里拿出信封——原文最后一句就把答案给了。续写的任务不是「重新找」，而是「交代这中间发生了什么、以及为什么」。"},{"q":"两段开头句怎么看？","options":["两段各写一个新故事","第一段接着摔倒写「发现信丢了」，第二段跳到 Lee 太太开门","第一段写 Lee 太太，第二段写 Daniel","开头句可以改写"],"answer":1,"why":"第一段开头句把镜头放在「口袋空了」的瞬间，第二段开头句把镜头直接推到门口。中间那一段（怎么找回来）要靠你补。"}],"analysisZh":[{"title":"人物","text":"Daniel（16 岁，冒失但守承诺）、祖父（已故，事件的发起者）、Lee 太太（白发，家中有旧木箱）。"},{"title":"地点","text":"Daniel 家 → 雨中街道（摔倒的拐弯）→ 柳树街 65 号门廊。"},{"title":"冲突","text":"信丢了。人物与「承诺」之间的冲突：他答应过，现在做不到了。"},{"title":"必须兑现的伏笔","text":"① 口袋底部的破洞（解释丢失）② 十一月第一场雨（解释时间）③ Lee 太太膝上的旧木箱（解释信封为什么在她手里）。"},{"title":"两段的镜头","text":"第一段：口袋空了 → 雨中回去找（近景、内心）。第二段：门口 → 信封出现 → 老人的反应（远景、情感）。"},{"title":"主题落点","text":"一个迟到六十年的道歉。结尾不要停在「Daniel 松了口气」，要落到 Lee 太太身上。"}],"patterns":[{"id":"p1","name":"动作链（非谓语收尾）","template":"Without a word, he ______ (verb-ed), ______ (verb-ing).","zh":"一句话不说，他做了 A，同时 B 着。","example":"Without a word, he dropped to his knees, his fingers searching the wet gutter.","hint":"用来写「着急但说不出话」的动作，比 he was very worried 高级得多。"},{"id":"p2","name":"情绪外化（so...that）","template":"His heart pounded so hard that ______.","zh":"他心跳得太快，以至于……","example":"His heart pounded so hard that he could hear it in his ears.","hint":"不要写 he was nervous，写身体反应。"},{"id":"p3","name":"转折句（Just as...）","template":"Just as he was about to ______, ______.","zh":"就在他快要……的时候，……","example":"Just as he was about to give up, a voice called his name from the porch.","hint":"续写里的「转机」几乎都靠这一句。"},{"id":"p4","name":"对话 + 动作（分词伴状语）","template":"\"______,\" she whispered, her hands ______.","zh":"「……」她低声说，手……着。","example":"\"You came,\" she whispered, her hands trembling on the lid of the box.","hint":"对话后面必须跟动作或神态，否则就是光说话不动。"},{"id":"p5","name":"结尾回扣（For the first time...）","template":"For the first time in ______, ______.","zh":"多年来第一次，……","example":"For the first time in sixty years, Mrs. Lee allowed herself to cry.","hint":"结尾句要回扣主题，不要写 he went home happily。"}],"chain":[{"id":"c1","prompt":"第一段开头句已经给了：Daniel's heart sank when he touched his empty pocket. 请接着写**第一个动作**（他做了什么？），一句英文。","zh":"只写动作，不加心理。"},{"id":"c2","prompt":"接着写**他的心理**：他想到了什么？（用 p2 的 so...that 句式试试）","zh":"一句英文。"},{"id":"c3","prompt":"接着写**环境**：雨、路、行人。至少一个感官细节（雨声/冷/膝盖的疼）。","zh":"一到两句英文。"},{"id":"c4","prompt":"写**转机**：有人叫住他／他看到了什么。用 p3 的 Just as... 句式。","zh":"一句英文。"}],"rubric":[{"band":"21–25","text":"与原文逻辑严密，情节有起伏；句式有变化（非谓语/从句/倒装），词汇准确且有亮点；两段衔接自然，结尾有回味。"},{"band":"16–20","text":"情节基本合理，语言基本正确，有少量语法错误；句式以简单句为主，亮点少。"},{"band":"11–15","text":"情节与原文部分脱节；错误较多但不影响理解；词数不足或超太多。"},{"band":"6–10","text":"情节跑偏、时态混乱，句子碎片化，读者需要猜。"},{"band":"1–5","text":"只能抄原文或写出不成句的词。"}],"characters":["Daniel","Mrs. Lee"],"plotWords":["envelope","rain","pocket","box"]},{"id":"real-2020-xingaokao1","mode":"practice","order":1,"source":"2020 年新高考 I 卷（山东卷）","sourceUrl":"https://flts.bnu.edu.cn/index.php/node/15847","verification":"逐字核实（三来源交叉）","title":"Popcorn for Bernard","titleZh":"给伯纳德卖爆米花","genre":"善意 / 社区","minutes":25,"summaryZh":"经济下行，小镇上不少人家失业。Meredith 太太常去看望穷人，提起一户人家：父亲病在床上、母亲出不了门、还有个想挣钱帮家里的小男孩伯纳德。她的三个孩子商量着，用家里那箱玉米做爆米花，让伯纳德去卖。","paragraphs":[{"en":"The Meredith family lived in a small community. As the economy was in decline, some people in the town had lost their jobs. Many of their families were struggling to make ends meet. People were trying to help each other meet the challenges."},{"en":"Mrs. Meredith was a most kind and thoughtful woman. She spent a great deal of time visiting the poor. She knew they had problems, and they needed all kinds of help. When she had time, she would bring food and medicine to them."},{"en":"One morning she told her children about a family she had visited the day before. There was a man sick in bed, his wife, who took care of him and could not go out to work, and their little boy. The little boy — his name was Bernard — had interested her very much."},{"en":"“I wish you could see him,” she said to her own children, John, Harry, and Clara. “He is such a help to his mother. He wants very much to earn some money, but I don't see what he can do.”"},{"en":"After their mother left the room, the children sat thinking about Bernard. “I wish we could help him to earn money,” said Clara. “His family is suffering so much.”"},{"en":"“So do I,” said Harry. “We really should do something to assist them.”"},{"en":"For some moments, John said nothing, but, suddenly, he sprang to his feet and cried, “I have a great idea! I have a solution that we can all help accomplish (完成).”"},{"en":"The other children also jumped up all attention. When John had an idea, it was sure to be a good one. “I tell you what we can do,” said John. “You know that big box of corn Uncle John sent us? Well, we can make popcorn (爆米花), and put it into paper bags, and Bernard can take it around to the houses and sell it.”"}],"openings":{"p1":"When Mrs. Meredith heard of John's idea, she thought it was a good one, too.","p2":"With everything ready, Bernard started out on his new business."},"instructionZh":"阅读下面材料，根据其内容和所给段落开头语续写两段，使之构成一篇完整的短文。续写词数应为 150 左右。","characters":["Bernard","Mrs. Meredith","John"],"plotWords":["popcorn","corn","money","family"],"wordCount":314},{"id":"real-2021-xingaokao1","mode":"practice","order":2,"source":"2021 年新高考 I 卷","sourceUrl":"https://flts.bnu.edu.cn/index.php/node/15847","verification":"逐字核实（三来源交叉）","title":"A Mother's Day Surprise","titleZh":"母亲节的早餐","genre":"家庭 / 双胞胎","minutes":25,"summaryZh":"Jenna 和 Jeff 这对双胞胎想在母亲节给妈妈做一顿床上早餐：法式吐司加鸡肉粥。他们在厨房看过妈妈做过无数次，觉得没什么难的。真动起手来，面包糊了、粥溢出来浇灭了火、Jeff 的手被烫到——厨房一团糟。","paragraphs":[{"en":"The twins were filled with excitement as they thought of the surprise they were planning for Mother's Day. How pleased and proud Mother would be when they brought her breakfast in bed. They planned to make French toast and chicken porridge. They had watched their mother in the kitchen. There was nothing to it. Jenna and Jeff knew exactly what to do."},{"en":"The big day came at last. The alarm rang at 6 a.m. The pair went down the stairs quietly to the kitchen. They decided to boil the porridge first. They put some rice into a pot of water and left it to boil while they made the French toast. Jeff broke two eggs into a plate and added in some milk. Jenna found the bread and put two slices into the egg mixture. Next, Jeff turned on the second stove burner to heat up the frying pan. Everything was going smoothly until Jeff started frying the bread. The pan was too hot and the bread turned black within seconds. Jenna threw the burnt piece into the sink and put in the other slice of bread. This time, she turned down the fire so it cooked nicely."},{"en":"Then Jeff noticed steam shooting out of the pot and the lid starting to shake. The next minute, the porridge boiled over and put out the fire. Jenna panicked. Thankfully, Jeff stayed calm and turned off the gas quickly. But the stove was a mess now. Jenna told Jeff to clean it up so they could continue to cook the rest of the porridge. But Jeff's hand touched the hot burner and he gave a cry of pain. Jenna made him put his hand in cold water. Then she caught the smell of burning. Oh dear! The piece of bread in the pan had turned black as well."}],"openings":{"p1":"As the twins looked around them in disappointment, their father appeared.","p2":"The twins carried the breakfast upstairs and woke their mother up."},"instructionZh":"阅读下面材料，根据其内容和所给段落开头语续写两段，使之构成一篇完整的短文。续写词数应为 150 左右。","characters":["Jenna","Jeff"],"plotWords":["breakfast","porridge","bread","kitchen"],"wordCount":306},{"id":"real-2022-xingaokao1","mode":"practice","order":3,"source":"2022 年新高考 I 卷","sourceUrl":"https://flts.bnu.edu.cn/index.php/node/15847","verification":"逐字核实（三来源交叉）","title":"David's Big Run","titleZh":"大卫的越野赛","genre":"人物成长 / 勇气","minutes":25,"summaryZh":"越野赛当天，有脑部疾病的 David 决定不跑了——教练怕别的学校的孩子笑他。叙述者（特教老师）清楚 David 练得多苦，找到他，想让他自己再选一次。第一段，两人坐下；第二段，David 站上起跑线。","paragraphs":[{"en":"It was the day of the big cross-country run. Students from seven different primary schools in and around the small town were warming up and walking the route (路线) through thick evergreen forest."},{"en":"I looked around and finally spotted David, who was standing by himself off to the side by a fence. He was small for ten years old. His usual big toothy smile was absent today. I walked over and asked him why he wasn't with the other children. He hesitated and then said he had decided not to run."},{"en":"What was wrong? He had worked so hard for this event!"},{"en":"I quickly searched the crowd for the school's coach and asked him what had happened. “I was afraid that kids from other schools would laugh at him,” he explained uncomfortably. “I gave him the choice to run or not, and let him decide.”"},{"en":"I bit back my frustration (懊恼). I knew the coach meant well — he thought he was doing the right thing. After making sure that David could run if he wanted, I turned to find him coming towards me, his small body rocking from side to side as he swung his feet forward."},{"en":"David had a brain disease which prevented him from walking or running like other children, but at school his classmates thought of him as a regular kid. He always participated to the best of his ability in whatever they were doing. That was why none of the children thought it unusual that David had decided to join the cross-country team. It just took him longer — that's all. David had not missed a single practice, and although he always finished his run long after the other children, he did always finish. As a special education teacher at the school, I was familiar with the challenges David faced and was proud of his strong determination."}],"openings":{"p1":"We sat down next to each other, but David wouldn't look at me.","p2":"I watched as David moved up to the starting line with the other runners."},"instructionZh":"阅读下面材料，根据其内容和所给段落开头语续写两段，使之构成一篇完整的短文。续写词数应为 150 左右。","characters":["David","coach"],"plotWords":["run","line","laugh","practice"],"wordCount":308},{"id":"real-guangdong-jacky","mode":"practice","order":4,"source":"广东 · 高三英语 读后续写（学生已做过的题，来源：James 提供的试卷照片）","sourceUrl":"","verification":"用户提供照片；非考试院官方电子卷","title":"Jacky's Summer Lessons","titleZh":"Jacky 的暑假课堂","genre":"青年返乡 / 教育","minutes":25,"summaryZh":"村里走出的第一个大学生 Jacky 暑假回乡，被孩子们围着问「大学好玩吗」。Coco 一句「我们学校的老师不懂外面的世界」让他心里一痛。他想给孩子们免费补课，可自己只会数学和英语，不会艺术和科学——于是想到村里其他大学生。","paragraphs":[{"en":"Jacky grew up in an economically disadvantaged village surrounded by green mountains. Last year, he became one of the students in the village to be admitted into a famous university in a big city. He knew how vital education was for the village children, most of whom studied in local primary and middle schools, which had limited access to educational resources."},{"en":"When the summer holiday of his first year at university came, Jacky went back home. One afternoon, a group of children ran to him, their eyes full of curiosity. \"Brother Jacky, is university fun?\" asked Peter, a 10-year-old boy with a big smile. \"What's life like in the big city? Is it as exciting as the stories say?\" added Peter, holding a tattered (破旧的) notebook."},{"en":"Jacky sat on the stone bench and talked to them patiently. He told them about the big libraries with thousands of books, the bright classrooms with modern computers, and the interesting club events like painting and music. The children listened carefully, their eyes shining with hope. \"I want to go to university too!\" Peter shouted excitedly. \"Me too! I want to see the big city!\" others cried out."},{"en":"But soon, some children lowered their heads and sighed. \"Our school is not good,\" said Coco quietly. \"The teachers don't know much about the outside world. We can't catch up with the kids in the city.\" Jacky felt a pang (悲痛) in his heart. He thought for a moment — maybe he could help. He decided to use his holidays to give free lessons to the children. But he knew his strengths were insufficient; he was good at math and English, but not at art or science. Suddenly, an idea popped into his head: there were other university students from the village. Why not persuade them to participate in this rewarding work?"}],"openings":{"p1":"The next day, Jacky visited other university students in the village.","p2":"Day by day, the kids smiled more brightly and became more confident."},"characters":["Jacky","Peter","Coco"],"plotWords":["village","university","children","lessons"],"noteZh":"伏笔：① Jacky 不擅长艺术和科学 → 需要别的同学分担；② 孩子不自信（Coco 那段）；③ 要劝得动大学生（志愿、反哺）。","wordCount":303}]};</script>
+<script>window.XUXIE_AUDIO_BASE = "../";</script>
+<script>window.XUXIE_STUDENT = {"id": "chenzhiyan", "name": "陈芷妍", "grade": "高三", "lessonId": "real-guangdong-jacky", "topicId": "jacky", "lastScore": "上次手写稿 18–22/25"}</script>
+<script>
+/* 续写练习 · 前端
+ *
+ * 一条主线：读 → 拆 → 跟读（一句一句录音）→ 复述 → 仿写 → 接龙 → 成篇 → 批改
+ * 设计约束：单手可用、每屏只做一件事、离开再回来能接着练。
+ */
+
+/* 主线 7 关：跟读不在里面。
+   跟读跟续写没有必然关系（产品决定：不做成固定关卡，让使用者自己开），
+   它单独一个入口，想练语感的时候点开，练完回阶梯。 */
+/* 单文件版：没有服务端，批改、进度、埋点都得在本机算。
+   规则跟 server/serve.py 的 analyse_continuation 对齐（同一套阈值），
+   差别只标在 engine 字段里，页面会显示「本机自检」。 */
+const OFFLINE = !!(typeof window !== "undefined" && window.XUXIE_OFFLINE);
+
+/* 专属学生档案：构建时由 --student 注入；没有就是通用版 */
+const STUDENT = (function () {
+  const raw = window.XUXIE_STUDENT;
+  if (!raw || !raw.id) return null;
+  return {
+    id: String(raw.id),
+    name: String(raw.name || raw.id),
+    grade: String(raw.grade || ""),
+    lessonId: String(raw.lessonId || ""),
+    topicId: String(raw.topicId || ""),
+    lastScore: raw.lastScore || null,
+  };
+})();
+/* 两种离线要分开：
+   · 单文件版（发给平板的 html）：没有音频，AUDIO_BASE 为 null
+   · 线上版（GitHub Pages）：仍是 OFFLINE=true（没有服务端），但音频就放在同源目录，
+     构建时注入 window.XUXIE_AUDIO_BASE = "./"，所以能听示范
+   在线服务端版（Tailscale）：OFFLINE=false，AUDIO_BASE 为 null，走 /audio/… */
+const AUDIO_BASE = (typeof window !== "undefined" && window.XUXIE_AUDIO_BASE) ? window.XUXIE_AUDIO_BASE : null;
+const AUDIO_AVAILABLE = !OFFLINE || !!AUDIO_BASE;
+
+const OFFLINE_CONNECTIVES = ["but","and then","so","because","although","though","while","when","as soon as",
+  "just as","before","after","until","unless","however","therefore","instead","suddenly","finally",
+  "meanwhile","at that moment"];
+const OFFLINE_ADVANCED = [
+  ["非谓语动词（-ing / -ed 开头或并列）", /\b\w+ing\b[^.]{0,40},|\b\w+ed\b[^.]{0,40},|\bhaving\b/i],
+  ["with 复合结构", /\bwith\s+\w+\s+\w+ing\b|\bwith\s+\w+\s+\w+ed\b/i],
+  ["定语/状语从句", /\b(which|who|whom|whose|where|when|while|although|because|unless)\b/i],
+  ["so/such ... that", /\bso\b[^.]{0,60}\bthat\b|\bsuch\b[^.]{0,40}\bthat\b/i],
+  ["倒装/强调", /^(never|not until|hardly|no sooner)\b|\bit was not until\b/i],
+  ["对话", /["“][^"”]{3,}["”]/],
+];
+
+function offlineWords(text) {
+  const matched = String(text || "").match(/[A-Za-z][A-Za-z'-]*/g);
+  return matched || [];
+}
+
+function offlineSentences(paragraph) {
+  // 缩写里的句号不算断句（Mrs. Lee 是一句）
+  const guarded = String(paragraph || "").replace(/\b(Mr|Mrs|Ms|Dr|St|No|vs|etc)\./g, "$1\u0000");
+  return guarded.split(/(?<=[.!?])\s+/).map((piece) => piece.replace(/\u0000/g, ".").trim()).filter(Boolean);
+}
+
+function bandOf(score) {
+  if (score >= 21) return "21–25";
+  if (score >= 16) return "16–20";
+  if (score >= 11) return "11–15";
+  if (score >= 6) return "6–10";
+  return "1–5";
+}
+
+function offlineReview(lesson, text1, text2) {
+  const openings = lesson.openings || {};
+  const p1 = String(text1 || "").trim();
+  const p2 = String(text2 || "").trim();
+  const full = p1 + "\n\n" + p2;
+  const lowered = full.toLowerCase();
+  const wordsAll = offlineWords(full);
+  const sentences = offlineSentences(p1).concat(offlineSentences(p2));
+  const issues = [];
+  const highlights = [];
+  const total = wordsAll.length;
+
+  if (total < 110) issues.push({ level: "must", title: `字数不够：${total} 词`, detail: "两段合计建议 150 词上下。", fix: "第一段补动作 + 心理，第二段补交代。" });
+  else if (total > 200) issues.push({ level: "better", title: `字数偏多：${total} 词`, detail: "超过 200 词容易写散。", fix: "删重复的情绪句，保留一条主线。" });
+  else highlights.push(`字数到位（${total} 词）`);
+
+  [["第一段", openings.p1, p1], ["第二段", openings.p2, p2]].forEach(([label, given, written]) => {
+    if (!given || !written) return;
+    const givenHead = offlineWords(given).slice(0, 6).join(" ").toLowerCase();
+    const writtenHead = offlineWords(written).slice(0, 6).join(" ").toLowerCase();
+    if (givenHead && givenHead !== writtenHead) {
+      issues.push({ level: "must", title: `${label}没有从给定开头句开始`, detail: `题目给的是「${given}」。`, fix: "把给定句原样放在段首再往下接。" });
+    } else {
+      highlights.push(`${label}正确承接了给定开头句`);
+    }
+  });
+
+  const past = (full.match(/\b(\w+ed|was|were|had|did|could|would|took|made|felt|saw|said|went|came|got|began|found|ran|fell|stood|held|thought|knew|left)\b/gi) || []).length;
+  const present = (full.match(/\b(is|are|am|do|does|has|have|feels|sees|says|goes|comes|gets|begins|finds|runs|falls|stands|holds|thinks|knows|leaves)\b/gi) || []).length;
+  if (past + present >= 6 && present > Math.max(1, past * 0.4)) {
+    issues.push({ level: "must", title: "时态在现在时和过去时之间摇摆", detail: `过去时 ${past} 处，现在时 ${present} 处。`, fix: "叙事通篇用一般过去时。" });
+  } else if (past + present >= 6) highlights.push("时态基本统一在过去时");
+
+  const longOnes = sentences.filter((sentence) => offlineWords(sentence).length > 38);
+  if (longOnes.length) issues.push({ level: "better", title: `有 ${longOnes.length} 个句子超过 38 词`, detail: "长句不是高级。", fix: "在 and/but 处断开。" });
+
+  const usedConnectives = OFFLINE_CONNECTIVES.filter((word) => new RegExp(`\\b${word}\\b`, "i").test(lowered));
+  if (usedConnectives.length < 2) issues.push({ level: "better", title: "几乎没有连接词", detail: "句子靠句号硬接。", fix: "至少用 just as / as soon as / suddenly 中的两个。" });
+  else highlights.push(`用了 ${usedConnectives.length} 个连接表达`);
+
+  const usedAdvanced = OFFLINE_ADVANCED.filter(([, pattern]) => pattern.test(full)).map(([name]) => name);
+  if (!usedAdvanced.filter((name) => name !== "对话").length) {
+    issues.push({ level: "better", title: "全是简单句", detail: "没有非谓语、从句、so...that。", fix: "挑两个动作句改成 -ing 开头。" });
+  } else highlights.push("用到了：" + usedAdvanced.join("、"));
+
+  const lead = (lesson.characters || [])[0];
+  if (lead && !lowered.includes(lead.toLowerCase())) {
+    issues.push({ level: "must", title: `没有出现「${lead}」`, detail: "续写不能换主角。", fix: `两段里至少提到一次 ${lead}。` });
+  }
+  const plotWords = lesson.plotWords || [];
+  const plotHits = plotWords.filter((word) => lowered.includes(word.toLowerCase()));
+  if (plotWords.length && plotHits.length < 2) {
+    issues.push({ level: "must", title: "没有接住原文的关键物件", detail: `原文关键物件：${plotWords.join("、")}。`, fix: "第一段接物件，第二段接人物。" });
+  } else if (plotHits.length) highlights.push("接住了原文物件：" + plotHits.join("、"));
+
+  const mustCount = issues.filter((issue) => issue.level === "must").length;
+  const betterCount = issues.filter((issue) => issue.level === "better").length;
+  const wordScore = total >= 145 && total <= 185 ? 25 : (total >= 130 && total <= 199 ? 20 : (total >= 110 && total <= 129 ? 12 : 8));
+  const contentScore = Math.min(23, Math.max(6, 25 - mustCount * 5));
+  const languageScore = Math.min(23, Math.max(6, 25 - betterCount * 3 - mustCount * 2));
+  const structureScore = Math.min(23, Math.max(6, 25 - mustCount * 4 - (usedConnectives.length ? 0 : 4)));
+  let band = Math.round((contentScore + languageScore + structureScore + wordScore) / 4);
+  if (total < 130) band = Math.min(band, 15);
+  else if (total < 145) band = Math.min(band, 19);
+
+  const summary = mustCount === 0 && betterCount <= 2
+    ? `这一稿已经成形（${total} 词，落档 ${bandOf(band)}）。接下来只做语言升级。`
+    : `有 ${mustCount} 个硬问题会直接压档（${bandOf(band)} 档），按「必须先改」逐条过。`;
+
+  return {
+    ok: true, engine: "offline-browser", band, bandLabel: bandOf(band), summary,
+    wordCount: { total, p1: offlineWords(p1).length, p2: offlineWords(p2).length },
+    scores: [
+      { name: "内容", value: contentScore, max: 25 },
+      { name: "语言", value: languageScore, max: 25 },
+      { name: "结构", value: structureScore, max: 25 },
+      { name: "字数", value: wordScore, max: 25 },
+    ],
+    issues, highlights, sentenceNotes: [], connectives: usedConnectives, advanced: usedAdvanced,
+    disclaimer: "单文件版在本机按规则算分，不等于阅卷分；要 AI 精批需要连回服务端。",
+  };
+}
+
+/* 统一的批改入口：在线走服务端，单文件走本机 */
+async function requestReview(lessonId, text1, text2) {
+  if (OFFLINE) {
+    const lesson = (state.practiceLessons || []).concat([state.lesson]).find((item) => item && item.id === lessonId) || state.lesson;
+    return offlineReview(lesson, text1, text2);
+  }
+  const response = await fetch("/api/review", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ lessonId, text1, text2 }),
+  });
+  return response.json();
+}
+
+const LEVELS = [
+  { id: 'read',     no: '01', minutes: 4, name: '读原文',   sub: '先读懂：人物、冲突、伏笔', icon: '📖' },
+  { id: 'analysis', no: '02', minutes: 4, name: '拆结构',   sub: '6 道题，拆出续写必须兑现的线', icon: '🧩' },
+  { id: 'retell',   no: '03', minutes: 4, name: '口头复述', sub: '看中文提示，用英文讲一遍', icon: '🗣' },
+  { id: 'patterns', no: '04', minutes: 6, name: '句式仿写', sub: '5 个高频句式，各写一句', icon: '✍️' },
+  { id: 'chain',    no: '05', minutes: 4, name: '一句句接龙', sub: '一句接一句往下写，先不追求完整', icon: '⛓' },
+  { id: 'write',    no: '06', minutes: 25, name: '两段成篇', sub: '25 分钟，150 词，两段', icon: '📝' },
+  { id: 'review',   no: '07', minutes: 3, name: '批改',     sub: '机器自检 + AI 精批', icon: '🔍' },
+];
+
+/* 选修：逐句跟读（不进阶梯、不计入进度条、不做就不做） */
+const SHADOW_LEVEL = { id: 'shadow', name: '逐句跟读', sub: '听 → 录 → 对比，练语感和嘴皮子', icon: '🎙' };
+
+/* 八句骨架：直接来自《读后续写第五篇核心方法》（代老师的万能句型模型）。
+   课堂模式只练它，不讲理论——每句都是「填 → 改 → 用」三步。
+   markers 是这个句式的结构标记，用来判「这句骨架有没有写出来」。 */
+const SKELETON = [
+  { id: 'b1', part: '第一段', zh: '从未想到过……竟然导致……', gesture: '倒装写负面情绪',
+    template: 'Never had ___ imagined that such a ___ could lead to such a ___.',
+    blankHints: ['谁（人名/代词）', '一件什么小事', '什么后果'],
+    markers: [/never had/i, /imagined/i], tip: 'Never 放句首，助动词提前' },
+  { id: 'b2', part: '第一段', zh: '当想到……，一阵……和……涌上心头', gesture: '涌上心头',
+    template: 'At the thought of ___, a mixture of ___ and ___ flooded into ___ heart.',
+    blankHints: ['想到了什么', '情绪一', '情绪二', '谁的心'],
+    markers: [/at the thought of/i, /flooded/i], tip: '情绪要成对：恐惧 + 感激、羞愧 + 庆幸' },
+  { id: 'b3', part: '第一段', zh: '“……”，她对自己低声说', gesture: '自言自语',
+    template: '"___," ___ whispered to ___.',
+    blankHints: ['他说的话', '谁', 'herself / himself'],
+    markers: [/whispered to (her|him)self/i], tip: '成长是自己想通，不是别人告诉你' },
+  { id: 'b4', part: '第一段', zh: '虽然很想……，她仔细……，并且立刻……', gesture: '情节 + 副词',
+    template: 'Though ___ was eager to ___, ___ carefully ___ and immediately ___.',
+    blankHints: ['谁', '想做什么', '仔细做了什么', '立刻做了什么'],
+    markers: [/carefully/i, /immediately/i], tip: '动词后面加副词，人物就活了' },
+  { id: 'b5', part: '第一段', zh: '当……的时候，她被……淹没了', gesture: '段尾被动收',
+    template: 'At the moment when ___, ___ was overwhelmed by ___.',
+    blankHints: ['什么时刻', '谁', '什么情绪'],
+    markers: [/at the moment when/i, /overwhelmed/i], tip: '段尾用被动收，情绪落地' },
+  { id: 'b6', part: '第二段', zh: '难以置信。接下来是……的一幕', gesture: '第二段万能开头',
+    template: 'It was incredible. What followed was a ___ and ___ scene — ___.',
+    blankHints: ['形容词一', '形容词二', '具体画面'],
+    markers: [/it was incredible/i, /what followed was/i], tip: '助人为乐类题目通吃' },
+  { id: 'b7', part: '第二段', zh: '她给了……一个紧紧而真诚的拥抱，表达感激', gesture: '感恩 + 拥抱',
+    template: '___ gave ___ a firm and heartfelt hug, expressing ___ gratitude for their timely help and thoughtful advice.',
+    blankHints: ['谁给', '给谁', '谁的感激'],
+    markers: [/heartfelt hug/i, /gratitude/i], tip: '拥抱 + 感激，两个动作一起写' },
+  { id: 'b8', part: '第二段', zh: '要不是……，她不可能……。正是这件事……', gesture: '虚拟语气 + 强调句',
+    template: 'Were it not for ___, ___ could not have ___. It was this ___ that ___.',
+    blankHints: ['要不是什么', '谁', '做成什么', '什么经历'],
+    markers: [/were it not for/i, /it was this .* that/i], tip: '倒装虚拟 + 强调句，阅卷必看' },
+];
+
+/* 题材库：每篇自带 8 句的情境、示范、词块。
+   换课就加一条，或者直接改 CLASS_TOPICS[0]。 */
+const CLASS_TOPICS = [
+  {
+    id: 'blue',
+    lessonId: 'lesson-001',
+    title: 'The Blue Envelope（学习篇）',
+    summary: 'Daniel 答应祖父，把一封蓝色信封送到柳树街的 Lee 太太手上，条件是「等十一月第一场雨」。信在雨里掉了，他一路找回去，最后在老太太的木箱里见到了它。',
+    words: ['Daniel', 'his grandfather', 'the blue envelope', 'the torn pocket', 'Willow Street', 'Mrs. Lee', 'the wooden box', 'the rain'],
+    items: {
+      b1: { scene: 'Daniel 摸到口袋空了：他从来没想过，一个小小的破洞，能让他冒雨骑回来。',
+            demo: 'Never had he imagined that such a tiny hole could lead to such a long ride in the rain.',
+            banks: ['a tiny hole', 'a torn pocket', 'a long ride in the rain'] },
+      b2: { scene: '想到祖父那句「等十一月第一场雨」，Daniel 又愧又急。',
+            demo: 'At the thought of his grandfather\'s last words, a mixture of guilt and panic flooded into his heart.',
+            banks: ['guilt and panic', 'his grandfather\'s last words', 'the blue envelope'] },
+      b3: { scene: '雨里，Daniel 对自己说：也许我不该把信塞进那个破口袋。',
+            demo: '"Maybe I shouldn\'t have put it in that torn pocket," he whispered to himself.',
+            banks: ['"I should have checked"', '"It was my fault"', 'to himself'] },
+      b4: { scene: '他很想回家换身干衣服，但还是把每段路又找了一遍，立刻掉头。',
+            demo: 'Though he was eager to go home, he carefully searched every stretch of road and immediately rode back.',
+            banks: ['carefully searched the road', 'immediately rode back'] },
+      b5: { scene: '老太太从木箱里拿出信封的那一刻，Daniel 被羞愧淹没。',
+            demo: 'At the moment when she took the envelope out of the wooden box, he was overwhelmed by shame.',
+            banks: ['she took the envelope out', 'he was overwhelmed by shame'] },
+      b6: { scene: '第二段开头：接下来是安静又温暖的一幕——她双手捧着那封信。',
+            demo: 'It was incredible. What followed was a quiet and warm scene — she held the letter with both hands.',
+            banks: ['a quiet and warm scene', 'she held the letter'] },
+      b7: { scene: 'Daniel 把信交到她手里，老太太给了他一个紧紧的拥抱。',
+            demo: 'She gave the boy a firm and heartfelt hug, expressing her gratitude for his timely help and thoughtful advice.',
+            banks: ['a firm and heartfelt hug', 'her gratitude'] },
+      b8: { scene: '升华：要不是那场雨，他可能永远不懂「承诺」两个字有多重。',
+            demo: 'Were it not for that rainy morning, he could not have understood what a promise really meant. It was this experience that changed him.',
+            banks: ['that rainy morning', 'what a promise really meant'] },
+    },
+  },
+  {
+    id: 'david',
+    lessonId: 'real-2022-xingaokao1',
+    title: 'David 的越野赛（2022 新高考 I 卷）',
+    summary: '越野赛当天，有脑部疾病的 David 决定不跑了——教练怕别的学校的孩子笑他。特教老师清楚他每天练得多苦，找到他，想让他自己再选一次。',
+    words: ['David', 'the coach', 'the cross-country run', 'the starting line', 'the other runners', 'his teacher', 'the finish line', 'the crowd'],
+    items: {
+      b1: { scene: 'David 决定不跑的那一刻：他没想过，自己每天偷偷练的坚持，最后能把他推上起跑线。',
+            demo: 'Never had he imagined that such a quiet practice could lead to such a brave start.',
+            banks: ['a quiet practice', 'a brave start', 'one small decision'] },
+      b2: { scene: '想到教练那句「我怕别的学校的孩子笑他」，他心里又委屈又感激。',
+            demo: 'At the thought of the coach\'s words, a mixture of hurt and gratitude flooded into his heart.',
+            banks: ['hurt and gratitude', 'the coach\'s words'] },
+      b3: { scene: '他低着头对自己说：也许他们说得对，我跑不完。',
+            demo: '"Maybe they are right," he whispered to himself.',
+            banks: ['"Maybe they are right"', 'to himself'] },
+      b4: { scene: '他很想转身走掉，却还是把鞋带重新系紧，立刻站到孩子中间。',
+            demo: 'Though he was eager to leave, he carefully tied his shoes again and immediately joined the others.',
+            banks: ['carefully tied his shoes', 'immediately joined the others'] },
+      b5: { scene: '发令枪响的那一刻，他被一种从没有过的勇气淹没。',
+            demo: 'At the moment when the gun fired, he was overwhelmed by a courage he had never felt.',
+            banks: ['the gun fired', 'a courage he had never felt'] },
+      b6: { scene: '第二段开头：接下来是安静又动人的一幕——所有选手都放慢了脚步。',
+            demo: 'It was incredible. What followed was a quiet and moving scene — every runner slowed down beside him.',
+            banks: ['a quiet and moving scene', 'every runner slowed down'] },
+      b7: { scene: '冲过终点后，老师给了他一个紧紧的拥抱。',
+            demo: 'His teacher gave him a firm and heartfelt hug, expressing her gratitude for his courage.',
+            banks: ['a firm and heartfelt hug', 'his courage'] },
+      b8: { scene: '升华：要不是那天早上他选择站上起跑线，他可能永远不知道自己有多强。',
+            demo: 'Were it not for that morning, he could not have discovered how strong he was. It was this race that changed him.',
+            banks: ['that morning', 'how strong he was'] },
+    },
+  },
+  {
+    id: 'jacky',
+    lessonId: 'real-guangdong-jacky',
+    title: 'Jacky 的暑假课堂（广东卷·学生做过）',
+    summary: '村里走出的第一个大学生 Jacky 暑假回乡，被孩子们围着问「大学好玩吗」。Coco 说「我们学校的老师不懂外面的世界」，他心里一痛。他想免费补课，可只会数学英语，不会艺术科学——于是想到村里其他大学生。',
+    words: ['Jacky', 'Peter', 'Coco', 'the village', 'the children', 'free lessons', 'the university students', 'the empty classroom'],
+    items: {
+      b1: { scene: 'Jacky 站在孩子们中间那一刻：他没想过，一句「大学好玩吗」能让他整个暑假都留在村里。',
+            demo: 'Never had he imagined that such a simple question could lead to such a long summer of teaching.',
+            banks: ['a simple question', 'a long summer of teaching', 'a small promise'] },
+      b2: { scene: '想到 Coco 那句「我们赶不上城里的孩子」，Jacky 心里又酸又急。',
+            demo: 'At the thought of Coco\'s words, a mixture of pity and urgency flooded into his heart.',
+            banks: ['pity and urgency', 'Coco\'s words', 'the children\'s silence'] },
+      b3: { scene: '他坐在石凳上对自己说：我一个人教不完，得把村里的大学生都叫回来。',
+            demo: '"I can\'t do this alone," he whispered to himself.',
+            banks: ['"I can\'t do this alone"', 'to himself'] },
+      b4: { scene: '他很想第二天就开课，却还是先把课表排好，当天下午就一家一家去敲门。',
+            demo: 'Though he was eager to start the next day, he carefully made a timetable and immediately knocked on every door.',
+            banks: ['carefully made a timetable', 'immediately knocked on every door'] },
+      b5: { scene: '第一堂课那天，十几个大学生挤进空教室的那一刻，他被一种说不出的踏实淹没。',
+            demo: 'At the moment when the empty classroom filled with volunteers, he was overwhelmed by a quiet sense of relief.',
+            banks: ['the empty classroom filled', 'a quiet sense of relief'] },
+      b6: { scene: '第二段开头：接下来是热闹又安静的一幕——孩子们围着大学生问东问西。',
+            demo: 'It was incredible. What followed was a lively and warm scene — the children crowded around the volunteers with questions.',
+            banks: ['a lively and warm scene', 'the children crowded around'] },
+      b7: { scene: '结课那天，Coco 把画塞进他手里，抱了他一下。',
+            demo: 'Coco gave him a firm and heartfelt hug, expressing her gratitude for his timely help and patient teaching.',
+            banks: ['a firm and heartfelt hug', 'her gratitude'] },
+      b8: { scene: '升华：要不是那个暑假，他可能永远不会明白「教育」两个字的重量。',
+            demo: 'Were it not for that summer, he could not have understood what education really means. It was this experience that changed him.',
+            banks: ['that summer', 'what education really means'] },
+    },
+  },
+];
+
+function currentTopic() {
+  const id = (state.class && state.class.topicId) || readClassDraft().topicId || (STUDENT && STUDENT.topicId);
+  // 默认就是 Blue Envelope：一节课只拿它练，不让学生在第一屏做选择
+  return CLASS_TOPICS.find((topic) => topic.id === id) || CLASS_TOPICS.find((topic) => topic.id === "blue") || CLASS_TOPICS[0];
+}
+
+/* 今天这节课针对的学生（可换）：他的三个问题、两处亮点，直接摆出来 */
+const CLASS_STUDENT = {
+  name: '一份学生稿（Jacky 那题）',
+  score: '机器 18 / 25（含题给开头句；纯手写 185 词按 22 分）',
+  problems: [
+    '第一段把「怎么劝人」整段跳过：开头句一落地就写「大家都答应了」',
+    '语法错集中在「想当然的高级词」：approvements / enrichable / confused…',
+    '结尾连抒情三句，最后一句不成句，阅卷最后一眼落在错句上',
+  ],
+  strengths: [
+    'with tears welling up in his eyes —— with 复合结构用对了',
+    'A wave of happiness washed over them —— 有画面，不像背模板',
+  ],
+  plan: [
+    '换血肉那一段，专练「劝人三句」：有人摇头 → 他说孩子们 → 有人点头',
+    '把 12 个想当然词做成「一句一改」，每人挑 3 个换成学过的词',
+    '结尾只留一句，语法必须干净',
+  ],
+};
+
+/* 六维自评：跟纸面自评表同一套（research/评分维度调研.md 的依据） */
+const SELF_DIMS = [
+  { id: "cohere", name: "协同", hint: "人、事、口气跟原文一致" },
+  { id: "content", name: "内容", hint: "两段写完、情节讲得通、不抄原文" },
+  { id: "flow", name: "衔接", hint: "句与句、段与段连得上" },
+  { id: "grammar", name: "语法", hint: "时态、主谓、句子完整" },
+  { id: "words", name: "词汇", hint: "用具体动词形容词，搭配对" },
+  { id: "form", name: "规范", hint: "≥120 词、拼写标点、字迹可读" },
+];
+
+const CLASS_STAGES = [
+  { id: 'fill',  name: '填骨架',   minutes: 10, sub: '八句骨架，把空填上' },
+  { id: 'remix', name: '换血肉',   minutes: 15, sub: '同一句骨架，换成这篇的人物' },
+  { id: 'essay', name: '两段成篇', minutes: 25, sub: '真题原文，25 分钟' },
+  { id: 'mark',  name: '批改讲评', minutes: 10, sub: '看命中几句、哪里在压分' },
+];
+
+const state = {
+  mode: 'study',            // study = 学习模式；practice = 练习模式（真题 + 计时）
+  practiceLessons: [],      // 练习模式的真题列表
+  practice: null,           // 正在做的真题：{lesson, startedAt, endsAt, intervalId}
+  lesson: null,
+  progress: {},
+  levelIndex: 0,
+  deviceId: '',
+  shadow: { currentId: null, recorder: null, chunks: [], recordings: {}, modelDuration: 0 },
+  timer: { startedAt: 0, intervalId: 0 },
+  saveTimer: 0,
+};
+
+const $ = (sel) => document.querySelector(sel);
+const screen = () => $('#screen');
+
+/* ------------------------------------------------------------------ */
+/* 工具                                                                */
+/* ------------------------------------------------------------------ */
+function esc(text) {
+  return String(text == null ? '' : text)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function countWords(text) {
+  const matches = String(text || '').match(/[A-Za-z][A-Za-z'-]*/g);
+  return matches ? matches.length : 0;
+}
+
+function toast(message, ms = 2000) {
+  const node = $('#toast');
+  node.textContent = message;
+  node.hidden = false;
+  clearTimeout(node._hideTimer);
+  node._hideTimer = setTimeout(() => { node.hidden = true; }, ms);
+}
+
+function formatClock(seconds) {
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+/* ------------------------------------------------------------------ */
+/* 进度：本地立刻存，服务端 700ms 防抖同步                                */
+/* ------------------------------------------------------------------ */
+function levelState(id) {
+  return state.progress[id] || {};
+}
+
+function patchProgress(id, patch) {
+  state.progress[id] = Object.assign({}, levelState(id), patch);
+  if (patch && patch.done) track("level_done", { level: id });
+  localStorage.setItem(progressKey(), JSON.stringify(state.progress));
+  scheduleServerSave();
+  renderLadder();
+}
+
+function progressKey() {
+  const owner = STUDENT ? STUDENT.id : state.deviceId;   // 专属版：同一台平板换学生也不串进度
+  return `xuxie:${state.lesson.id}:${owner}`;
+}
+
+function scheduleServerSave() {
+  if (OFFLINE) return;
+  clearTimeout(state.saveTimer);
+  state.saveTimer = setTimeout(() => {
+    fetch('/api/progress', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ device: state.deviceId, lessonId: state.lesson.id, patch: state.progress }),
+    }).catch(() => { /* 离线也不打断练习，本地已经存了 */ });
+  }, 700);
+}
+
+function isDone(id) {
+  return !!levelState(id).done;
+}
+
+function isUnlocked(index) {
+  if (index === 0) return true;
+  const previous = LEVELS[index - 1];
+  // 上一关做完，或者上一关是选修（跟读）——选修没做也不挡下一关
+  return isDone(previous.id) || !!previous.optional;
+}
+
+function totalMinutes() {
+  return LEVELS.reduce((sum, level) => sum + (level.minutes || 0), 0);
+}
+
+function firstUnfinishedIndex() {
+  // 优先指向「必做但没做」的关；必做的都做完了，再回头提示选修的跟读
+  const required = LEVELS.findIndex((level) => !isDone(level.id) && !level.optional);
+  if (required >= 0) return required;
+  const any = LEVELS.findIndex((level) => !isDone(level.id));
+  return any < 0 ? LEVELS.length - 1 : any;
+}
+
+/* ------------------------------------------------------------------ */
+/* 顶栏 / 阶梯                                                          */
+/* ------------------------------------------------------------------ */
+function renderTopbar() {
+  const atHome = state.levelIndex < 0 && !state.shadowOpen;
+  const level = atHome ? null : LEVELS[state.levelIndex];
+  $('#backBtn').hidden = atHome;
+  if (state.shadowOpen) {
+    $('#topKicker').textContent = 'OPTIONAL · 跟读';
+    $('#topTitle').textContent = '逐句跟读（选修）';
+  } else if (atHome) {
+    $('#topKicker').textContent = 'READ → SPEAK → WRITE';
+    $('#topTitle').textContent = state.lesson ? state.lesson.title : '续写练习';
+  } else {
+    $('#topKicker').textContent = `STEP ${level.no} / ${LEVELS.length}`;
+    $('#topTitle').textContent = level.name;
+  }
+  const doneCount = LEVELS.filter((l) => isDone(l.id)).length;
+  // 跟读是独立视图，不参与 7 关计数
+  $('#topRight').textContent = atHome || state.shadowOpen ? '' : `${doneCount}/${LEVELS.length}`;
+}
+
+function syncLadderVisibility() {
+  const ladder = document.getElementById('ladder');
+  const hide = state.mode === "practice" || state.mode === "class";
+  if (ladder) ladder.style.display = hide ? "none" : "";
+}
+
+function renderLadder() {
+  syncLadderVisibility();
+  if (state.mode === "practice") return;
+  const track = $('#ladderTrack');
+  track.innerHTML = LEVELS.map((level, index) => {
+    const done = isDone(level.id);
+    const current = index === state.levelIndex;
+    const locked = !isUnlocked(index);
+    const cls = ['lv', done ? 'done' : '', current ? 'current' : '', locked ? 'locked' : ''].join(' ');
+    return `<button class="${cls}" data-level="${index}">
+      <b>${done ? '✓' : level.no}${level.optional ? '·' : ''}</b>${level.name}
+    </button>`;
+  }).join('');
+  // 跟读要放音频；单文件版（没有音频）不显示入口，线上版照常显示
+  if (AUDIO_AVAILABLE) {
+    track.insertAdjacentHTML('beforeend', `<button class="lv optional ${state.shadowOpen ? 'current' : ''}" id="ladderShadow">🎙 跟读</button>`);
+    const shadowChip = track.querySelector('#ladderShadow');
+    if (shadowChip) shadowChip.addEventListener('click', () => openShadow());
+  }
+
+  track.querySelectorAll('[data-level]').forEach((node) => {
+    node.addEventListener('click', () => {
+      const index = Number(node.dataset.level);
+      if (!isUnlocked(index)) { toast('先把上一关做完'); return; }
+      goLevel(index);
+    });
+  });
+}
+
+function goHome() {
+  state.levelIndex = -1;
+  state.shadowOpen = false;
+  renderTopbar();
+  renderLadder();
+  renderHome();
+  window.scrollTo({ top: 0 });
+}
+
+/* 打跟读：不占阶梯序号，从首页或底部导航点进来 */
+function openShadow() {
+  state.levelIndex = -1;
+  state.shadowOpen = true;
+  renderTopbar();
+  renderLadder();
+  track("level_enter", { level: "shadow" });
+  window.scrollTo({ top: 0 });
+  renderShadow();
+}
+
+function goLevel(index) {
+  state.shadowOpen = false;
+  trackLevelEnter(index);
+  state.levelIndex = index;
+  renderTopbar();
+  renderLadder();
+  window.scrollTo({ top: 0 });
+  const renderer = {
+    read: renderRead,
+    analysis: renderAnalysis,
+    retell: renderRetell,
+    patterns: renderPatterns,
+    chain: renderChain,
+    write: renderWrite,
+    review: renderReview,
+  }[LEVELS[index].id];
+  renderer();
+  const track = $('#ladderTrack');
+  const active = track.querySelector('.lv.current');
+  if (active && active.scrollIntoView) {
+    active.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 首页                                                                */
+/* ------------------------------------------------------------------ */
+function shadowSummary() {
+  const passed = levelState('shadow').passed || {};
+  const total = (state.lesson && state.lesson.sentences.length) || 0;
+  const done = (state.lesson ? state.lesson.sentences : []).filter((s) => (passed[s.id] || 0) >= 3).length;
+  if (!done) return '听一句、录一句，练语感';
+  return `${done}/${total} 句已过`;
+}
+
+function renderHome() {
+  const lesson = state.lesson;
+  const nextIndex = firstUnfinishedIndex();
+  const nextLevel = LEVELS[nextIndex];
+  const doneCount = LEVELS.filter((l) => isDone(l.id)).length;
+
+  screen().innerHTML = `
+    ${practiceTabsMarkup()}
+    <section class="hero">
+      <span class="level-chip">${esc(lesson.level)}</span>
+      <h2>${esc(lesson.title)}</h2>
+      <div class="zh">${esc(lesson.titleZh)} · ${esc(lesson.genre)}</div>
+      <p class="summary">${esc(lesson.summaryZh)}</p>
+      <div class="meta">
+        <span>原文 ${lesson.wordCount} 词</span>
+        <span>两段 150 词</span>
+        <span>全程约 ${totalMinutes()} 分钟</span>
+      </div>
+      <p class="hint" style="margin-top:6px">其中「两段成篇」25 分钟——考试也只给 25–30 分钟写两段；其余时间是练。</p>
+    </section>
+
+    <button class="btn primary wide" id="continueBtn" style="margin-bottom:8px">
+      ${doneCount === 0 ? '开始第一步'
+        : doneCount >= LEVELS.length ? '再练一遍'
+        : `继续 · ${nextLevel.name}`}
+    </button>
+    <div class="hint" style="text-align:center;margin-bottom:18px">
+      已完成 ${doneCount}/${LEVELS.length} 关${doneCount >= LEVELS.length ? ' · 主线通关' : ` · 下一关：${nextLevel.sub}`}
+    </div>
+
+    <button class="btn ghost wide" id="shadowBtn" style="margin-bottom:16px" ${AUDIO_AVAILABLE ? '' : 'hidden'}>
+      ${SHADOW_LEVEL.icon} 我想跟读 · 选修（${shadowSummary()}）
+    </button>
+
+    <h2 class="section">这节课要用的东西</h2>
+    ${classTopicMarkup(true)}
+    <div class="card">
+      <div class="sent-idx">八句骨架 · 先看一遍</div>
+      ${SKELETON.map((item, index) => `
+        <div style="padding:7px 0;border-bottom:1px dashed var(--rule-soft)">
+          <div style="font-size:12px;color:var(--accent)">${String(index + 1).padStart(2, "0")} · ${item.gesture}</div>
+          <div class="pattern-template" style="font-size:13px;margin:2px 0">${esc(item.template)}</div>
+          <div class="hint">口诀：${esc(item.zh)}</div>
+        </div>`).join("")}
+    </div>
+    <div class="card">
+      <div class="sent-idx">原文开头（全文在「读原文」那关）</div>
+      <p class="practice-text" style="margin:6px 0 0">${esc((state.lesson.paragraphs[0] || {}).en || "")}…</p>
+      <button class="btn ghost wide" id="readFull" style="margin-top:10px">读全文 · 去做拆解</button>
+    </div>
+
+    <h2 class="section">练习阶梯</h2>
+    <div class="steps">
+      ${LEVELS.map((level, index) => {
+        const done = isDone(level.id);
+        const locked = !isUnlocked(index);
+        const current = index === nextIndex;
+        const cls = ['step', done ? 'done' : '', locked ? 'locked' : '', current && !done ? 'current' : ''].join(' ');
+        return `<div class="${cls}" data-go="${index}">
+          <div class="step-badge">${done ? '✓' : level.no}</div>
+          <div class="step-body">
+            <div class="step-name">${level.name}</div>
+            <div class="step-sub">${level.sub}</div>
+          </div>
+          <div class="step-tail">${level.optional && !done ? '选修' : locked ? '🔒' : done ? '已完成' : `${level.minutes}′ ›`}</div>
+        </div>`;
+      }).join('')}
+    </div>
+
+    <h2 class="section">怎么练</h2>
+    <div class="card flat">
+      <p class="hint" style="line-height:1.85">
+        · <b style="color:var(--text-2)">每一关都要动笔或开口</b>，只点「下一步」不算过<br>
+        · <b style="color:var(--text-2)">跟读</b>要自己录一遍再跟原声对，每句三遍<br>
+        · <b style="color:var(--text-2)">接龙</b>把一大段拆成四句，先写得出，再写好<br>
+        · <b style="color:var(--text-2)">批改</b>先告诉你哪句在压分，再谈润色
+      </p>
+    </div>
+  `;
+
+  bindPracticeTabs();
+
+  $('#continueBtn').addEventListener('click', () => goLevel(nextIndex));
+  $('#shadowBtn').addEventListener('click', () => openShadow());
+  const readFull = $('#readFull');
+  if (readFull) readFull.addEventListener('click', () => goLevel(0));
+  screen().querySelectorAll('[data-go]').forEach((node) => {
+    node.addEventListener('click', () => {
+      const index = Number(node.dataset.go);
+      if (!isUnlocked(index)) { toast('先把上一关做完'); return; }
+      goLevel(index);
+    });
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* 模式切换：学习模式（有支架）/ 练习模式（真题 + 25 分钟，无提示）        */
+/* ------------------------------------------------------------------ */
+function practiceTabsMarkup() {
+  return `<div class="mode-tabs">
+    <button data-mode="study" class="${state.mode === "study" ? "on" : ""}">学习</button>
+    <button data-mode="practice" class="${state.mode === "practice" ? "on" : ""}">真题</button>
+    <button data-mode="class" class="${state.mode === "class" ? "on" : ""}">课堂 60′</button>
+    <button data-mode="draft" class="${state.mode === "draft" ? "on" : ""}">📷 拍稿</button>
+  </div>`;
+}
+
+function bindPracticeTabs() {
+  screen().querySelectorAll("[data-mode]").forEach((node) => {
+    node.addEventListener("click", () => {
+      state.mode = node.dataset.mode;
+      if (state.mode === "practice") {
+        track("practice_list_open");
+        renderPracticeHome();
+      } else if (state.mode === "class") {
+        track("class_open");
+        renderClassHome();
+      } else if (state.mode === "draft") {
+        track("draft_open");
+        renderDraftHome();
+      } else {
+        renderHome();
+      }
+    });
+  });
+}
+
+function renderPracticeHome() {
+  state.levelIndex = -1;
+  renderTopbar();
+  syncLadderVisibility();
+  $('#topTitle').textContent = "练习模式";
+  $('#topKicker').textContent = "EXAM PRACTICE · 25 MIN";
+  $('#topRight').textContent = "";
+  screen().innerHTML = `
+    ${practiceTabsMarkup()}
+    <p class="lede">真题，25 分钟，两段。没有跟读、没有拆解、没有提示——这就是考场上那 25 分钟；交卷后才有批改。</p>
+    ${state.practiceLessons.map((lesson) => `
+      <div class="exam-card">
+        <div class="exam-source">${esc(lesson.source || "真题")}</div>
+        <h3>${esc(lesson.title)}</h3>
+        <div class="exam-meta">原文 ${lesson.wordCount} 词 · 两段约 150 词 · 25 分钟 · ${esc(lesson.titleZh || "")}</div>
+        <div class="exam-openings">
+          <div>${esc(lesson.openings.p1)}</div>
+          <div>${esc(lesson.openings.p2)}</div>
+        </div>
+        <button class="btn primary wide" data-start="${lesson.id}">开始 25 分钟</button>
+      </div>
+    `).join("")}
+    <div class="card flat">
+      <div class="hint">建议先用「学习模式」把 The Blue Envelope 走完一遍再来这里——
+      那时你已经知道怎么接开头句、怎么用非谓语。</div>
+    </div>
+  `;
+  bindPracticeTabs();
+  screen().querySelectorAll("[data-start]").forEach((node) => {
+    node.addEventListener("click", () => startPractice(node.dataset.start));
+  });
+}
+
+async function startPractice(lessonId) {
+  const response = await fetch(`/api/lesson/${lessonId}`);
+  const data = await response.json();
+  if (!data.ok) { toast("这篇真题加载不出来"); return; }
+  const lesson = data.lesson;
+  // 不用 confirm()：App 内 WebView 默认不弹 JS 对话框，confirm 会直接返回 false
+  const startedAt = Date.now();
+  state.practice = { lesson, startedAt, endsAt: startedAt + 25 * 60 * 1000, intervalId: 0 };
+  track("practice_start", { lesson: lessonId });
+  renderPracticeSession();
+}
+
+function practiceDraftKey(lessonId) {
+  return `xuxie:practice:${lessonId}`;
+}
+
+function readPracticeDraft(lessonId) {
+  try {
+    return JSON.parse(localStorage.getItem(practiceDraftKey(lessonId)) || "{}");
+  } catch (error) { return {}; }
+}
+
+function renderPracticeSession() {
+  const { lesson } = state.practice;
+  const draft = readPracticeDraft(lesson.id);
+  const p1 = draft.p1 || lesson.openings.p1;
+  const p2 = draft.p2 || lesson.openings.p2;
+  $('#topTitle').textContent = lesson.title;
+  $('#topKicker').textContent = "EXAM PRACTICE · 25 MIN";
+  syncLadderVisibility();
+  screen().innerHTML = `
+    <div class="countdown">
+      <div>
+        <div class="label">剩余时间 · 到点自动收卷</div>
+        <div class="clock" id="practiceClock">25:00</div>
+      </div>
+      <button class="btn primary" id="submitPractice">交卷</button>
+    </div>
+
+    <h2 class="section">原文</h2>
+    ${lesson.paragraphs.map((para) => `<p class="practice-text">${esc(para.en)}</p>`).join("")}
+
+    <h2 class="section">两个段首句（原样放进两段开头）</h2>
+    <div class="quote-line">${esc(lesson.openings.p1)}</div>
+    <div class="quote-line">${esc(lesson.openings.p2)}</div>
+
+    <div class="card">
+      <div class="sent-idx">第一段</div>
+      <textarea class="write" id="practiceP1" style="min-height:130px">${esc(p1)}</textarea>
+      <div class="wc">第一段 <b id="practiceWc1">${countWords(p1)}</b> 词</div>
+    </div>
+    <div class="card">
+      <div class="sent-idx">第二段</div>
+      <textarea class="write" id="practiceP2" style="min-height:130px">${esc(p2)}</textarea>
+      <div class="wc">第二段 <b id="practiceWc2">${countWords(p2)}</b> 词</div>
+    </div>
+    <div class="hint" style="text-align:right;margin-bottom:16px">合计 <b id="practiceWcTotal" style="color:var(--accent)">${countWords(p1) + countWords(p2)}</b> 词 / 目标 150</div>
+  `;
+
+  const saveDraft = () => {
+    const body = {
+      p1: document.getElementById("practiceP1").value,
+      p2: document.getElementById("practiceP2").value,
+    };
+    localStorage.setItem(practiceDraftKey(lesson.id), JSON.stringify(body));
+    const total = countWords(body.p1) + countWords(body.p2);
+    document.getElementById("practiceWc1").textContent = countWords(body.p1);
+    document.getElementById("practiceWc2").textContent = countWords(body.p2);
+    document.getElementById("practiceWcTotal").textContent = total;
+  };
+  document.getElementById("practiceP1").addEventListener("input", saveDraft);
+  document.getElementById("practiceP2").addEventListener("input", saveDraft);
+  document.getElementById("submitPractice").addEventListener("click", () => finishPractice(false));
+
+  tickPracticeClock();
+  state.practice.intervalId = setInterval(tickPracticeClock, 1000);
+}
+
+function tickPracticeClock() {
+  if (!state.practice) return;
+  const left = Math.max(0, Math.round((state.practice.endsAt - Date.now()) / 1000));
+  const clock = document.getElementById("practiceClock");
+  if (clock) {
+    clock.textContent = `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
+    clock.classList.toggle("warn", left <= 5 * 60);
+  }
+  if (left <= 0) finishPractice(true);
+}
+
+async function finishPractice(autoSubmitted) {
+  if (!state.practice) return;
+  clearInterval(state.practice.intervalId);
+  const { lesson, startedAt } = state.practice;
+  const p1 = (document.getElementById("practiceP1") || {}).value || "";
+  const p2 = (document.getElementById("practiceP2") || {}).value || "";
+  const seconds = Math.round((Date.now() - startedAt) / 1000);
+  const words = countWords(p1) + countWords(p2);
+  state.practice = null;
+
+  // 词数太少不再弹窗拦（WebView 里 confirm 弹不出来），直接批改并在结果里说清楚
+  screen().innerHTML = `<div class="card flat"><span class="spinner"></span>正在批改…</div>`;
+  let result = null;
+  try {
+    result = await requestReview(lesson.id, p1, p2);
+  } catch (error) {
+    result = null;
+  }
+  track("practice_finish", {
+    lesson: lesson.id,
+    seconds,
+    words,
+    band: result && result.band ? result.band : 0,
+    autoSubmitted: !!autoSubmitted,
+  });
+  renderPracticeResult(lesson, p1, p2, result, seconds, autoSubmitted);
+}
+
+function renderPracticeResult(lesson, p1, p2, result, seconds, autoSubmitted) {
+  syncLadderVisibility();
+  screen().innerHTML = `
+    <div class="card flat">
+      <div class="sent-idx">${autoSubmitted ? "时间到 · 自动收卷" : "已交卷"}</div>
+      <div style="font-size:14px;margin-top:6px">用时 <b>${formatClock(seconds)}</b> · 写了 <b>${countWords(p1) + countWords(p2)}</b> 词</div>
+    </div>
+    ${result ? reviewMarkup(result) : '<div class="card flat">批改服务没连上，回头再试一次。</div>'}
+    <div style="display:flex;gap:8px;margin-top:16px">
+      <button class="btn primary" style="flex:1" id="practiceAgain">再做一篇</button>
+      <button class="btn ghost" style="flex:1" id="practiceBackStudy">回学习模式</button>
+    </div>
+  `;
+  $('#practiceAgain').addEventListener('click', () => { state.mode = "practice"; renderPracticeHome(); });
+  $('#practiceBackStudy').addEventListener('click', () => { state.mode = "study"; renderHome(); });
+}
+
+/* ------------------------------------------------------------------ */
+/* 拍稿：上传学生手写稿 → （OCR 之后自动填）→ 现在先人工贴文本 → 批改 → 归档 */
+/* ------------------------------------------------------------------ */
+const draftState = { file: null, imageUrl: "", draftId: "", lessonId: "", transcript: "", result: null };
+
+function draftLessons() {
+  return [state.lesson].concat(state.practiceLessons).filter(Boolean);
+}
+
+function renderDraftHome() {
+  state.levelIndex = -1;
+  state.shadowOpen = false;
+  renderTopbar();
+  syncLadderVisibility();
+  $('#topKicker').textContent = "HANDWRITING · UPLOAD";
+  $('#topTitle').textContent = "拍稿批改";
+  $('#topRight').textContent = "";
+
+  const lessons = draftLessons();
+  draftState.lessonId = draftState.lessonId || (currentTopic().lessonId || (lessons[0] && lessons[0].id) || "");
+  const chosen = lessons.find((item) => item.id === draftState.lessonId) || lessons[0];
+
+  screen().innerHTML = `
+    ${practiceTabsMarkup()}
+    <p class="lede">拍一张学生写好的稿子，粘上文字就能批改；照片和批改会存成一份案例，方便回看。</p>
+
+    <div class="card">
+      <div class="sent-idx">1 · 选这道题</div>
+      <div class="pill-row" style="margin-top:6px">
+        ${lessons.map((lesson) => `<button class="pill ${lesson.id === chosen.id ? "good" : ""}" data-draft-lesson="${lesson.id}">
+          ${esc((lesson.source || lesson.title || "").slice(0, 16))}</button>`).join("")}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sent-idx">2 · 选照片</div>
+      ${draftState.imageUrl ? `<img src="${draftState.imageUrl}" alt="学生手写稿" style="width:100%;border-radius:10px;margin-top:8px">` : ""}
+      <div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap">
+        <label class="btn ghost" style="cursor:pointer">
+          选照片 / 拍照
+          <input type="file" accept="image/*" id="draftFile" hidden>
+        </label>
+        <span class="hint">${draftState.imageUrl ? "已选好" : "手机里选，或直接拍"}</span>
+      </div>
+      <div class="hint" style="margin-top:8px">App 里点不开选择器，说明还没装 0.38.0。</div>
+    </div>
+
+    <div class="card">
+      <div class="sent-idx">3 · 文字稿</div>
+      <textarea class="write" id="draftText" style="min-height:150px;margin-top:6px"
+        placeholder="把学生两段的文字贴在这里（识别功能下一步接）">${esc(draftState.transcript)}</textarea>
+      <div class="wc">当前 <b id="draftWc">${countWords(draftState.transcript)}</b> 词</div>
+    </div>
+
+    <button class="btn primary wide" id="draftReview">用这份稿批改</button>
+    <div id="draftResult" style="margin-top:14px">${draftState.result ? reviewMarkup(draftState.result) : ""}</div>
+  `;
+
+  bindPracticeTabs();
+  screen().querySelectorAll("[data-draft-lesson]").forEach((node) => {
+    node.addEventListener("click", () => {
+      draftState.lessonId = node.dataset.draftLesson;
+      draftState.result = null;
+      renderDraftHome();
+    });
+  });
+
+  const input = $('#draftFile');
+  input.addEventListener('change', () => handleDraftFile(input.files && input.files[0]));
+  $('#draftText').addEventListener('input', (event) => {
+    draftState.transcript = event.target.value;
+    const wc = $('#draftWc');
+    if (wc) wc.textContent = countWords(draftState.transcript);
+  });
+  $('#draftReview').addEventListener('click', () => reviewDraft(chosen));
+}
+
+async function handleDraftFile(file) {
+  if (!file) return;
+  draftState.file = file;
+  draftState.imageUrl = URL.createObjectURL(file);
+  draftState.draftId = "";
+  renderDraftHome();
+  if (OFFLINE) { toast('单文件版不存原图，只在本机批改', 2600); return; }
+  try {
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+    const base64 = dataUrl.split(',')[1] || "";
+    const response = await fetch('/api/draft', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ device: state.deviceId, filename: file.name, mime: file.type, data: base64 }),
+    });
+    const payload = await response.json();
+    if (payload.ok) {
+      draftState.draftId = payload.draftId;
+      draftState.imageUrl = payload.url;
+      track('draft_upload', { bytes: payload.bytes, draftId: payload.draftId });
+      renderDraftHome();
+    } else {
+      toast('上传失败：' + (payload.error || '未知'), 3000);
+    }
+  } catch (error) {
+    toast('上传没成功，但可以继续贴文字批改', 3000);
+  }
+}
+
+async function reviewDraft(lesson) {
+  const text = (draftState.transcript || '').trim();
+  if (countWords(text) < 40) { toast('先把两段文字贴上（至少 40 词）'); return; }
+  const body = splitDraftIntoTwo(text);
+  $('#draftResult').innerHTML = '<div class="card flat"><span class="spinner"></span>正在批改…</div>';
+  let result = null;
+  try {
+    result = await requestReview(lesson.id, body[0], body[1]);
+  } catch (error) { result = null; }
+  draftState.result = result;
+  if (result) {
+    $('#draftResult').innerHTML = reviewMarkup(result);
+    if (!OFFLINE) {
+      fetch('/api/case', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ device: state.deviceId, lessonId: lesson.id, draftId: draftState.draftId,
+                               imageUrl: draftState.imageUrl, transcript: text, review: result }),
+      }).catch(() => {});
+    }
+    track('draft_review', { lesson: lesson.id, words: countWords(text), band: result.band });
+  } else {
+    $('#draftResult').innerHTML = '<div class="card flat">批改没跑起来，检查服务是否在。</div>';
+  }
+}
+
+/* 两段怎么切：先找给定开头句的位置；找不到就对半分 */
+function splitDraftIntoTwo(text) {
+  const topic = currentTopic();
+  const opening2 = (state.lesson && state.lesson.openings && state.lesson.openings.p2) || "";
+  const hit = opening2 ? text.indexOf(opening2.slice(0, 20)) : -1;
+  if (hit > 0) return [text.slice(0, hit).trim(), text.slice(hit).trim()];
+  const words = text.split(/\s+/);
+  const middle = Math.floor(words.length / 2);
+  return [words.slice(0, middle).join(' '), words.slice(middle).join(' ')];
+}
+
+/* ------------------------------------------------------------------ */
+/* 课堂模式：60 分钟，四段练，不讲理论                                    */
+/* ------------------------------------------------------------------ */
+function classDraftKey() {
+  return `xuxie:class:${state.deviceId}`;
+}
+
+function readClassDraft() {
+  try {
+    return JSON.parse(localStorage.getItem(classDraftKey()) || "{}");
+  } catch (error) { return {}; }
+}
+
+function saveClassDraft(patch) {
+  const draft = Object.assign(readClassDraft(), patch);
+  localStorage.setItem(classDraftKey(), JSON.stringify(draft));
+  return draft;
+}
+
+function classState() {
+  if (!state.class) {
+    const draft = readClassDraft();
+    state.class = {
+      stage: draft.stage || 0,
+      stageStartedAt: Date.now(),
+      classStartedAt: draft.classStartedAt || 0,
+      fill: draft.fill || {},
+      remix: draft.remix || {},
+      essayP1: draft.essayP1 || "",
+      essayP2: draft.essayP2 || "",
+      lessonId: draft.lessonId || "",   // 空 = 跟着本节题材走
+      topicId: draft.topicId || CLASS_TOPICS[0].id,
+      hintLevel: draft.hintLevel || "skeleton",
+      intervalId: 0,
+      result: draft.result || null,
+    };
+  }
+  return state.class;
+}
+
+function renderClassHome() {
+  state.levelIndex = -1;
+  state.shadowOpen = false;
+  renderTopbar();
+  syncLadderVisibility();
+  $('#topKicker').textContent = "CLASS · 60 MIN";
+  $('#topTitle').textContent = "课堂 60 分钟";
+  $('#topRight').textContent = "";
+
+  const draft = readClassDraft();
+  const stageIndex = draft.stage || 0;
+  screen().innerHTML = `
+    ${practiceTabsMarkup()}
+    <p class="lede">一节课只做四件事：填骨架、换血肉、写成篇、看批改。没有讲解页。</p>
+
+    <div class="steps">
+      ${CLASS_STAGES.map((stage, index) => `
+        <div class="step ${index < stageIndex ? "done" : ""} ${index === stageIndex ? "current" : ""}">
+          <div class="step-badge">${index < stageIndex ? "✓" : String(index + 1).padStart(2, "0")}</div>
+          <div class="step-body">
+            <div class="step-name">${stage.name}</div>
+            <div class="step-sub">${stage.sub} · ${stage.minutes} 分钟</div>
+          </div>
+          <div class="step-tail">${stage.minutes}′</div>
+        </div>`).join("")}
+    </div>
+
+    <div class="card flat" style="margin-bottom:12px">
+      <div class="sent-idx">这节课用哪个题材练</div>
+      <div class="pill-row" style="margin-top:8px">
+        ${CLASS_TOPICS.map((topic) => `<button class="pill ${topic.id === currentTopic().id ? "good" : ""}" data-topic="${topic.id}">${esc(topic.title)}</button>`).join("")}
+      </div>
+      <div class="hint" style="margin-top:8px">学生做过的真题最适合当题材：示范句按那篇的人物写，学生上手快。</div>
+    </div>
+
+    <div class="card" style="margin-bottom:12px;border-left:3px solid var(--accent)">
+      <div class="sent-idx">本课针对 · ${esc(CLASS_STUDENT.name)}</div>
+      <div class="hint" style="margin:4px 0 6px">${esc(CLASS_STUDENT.score)}</div>
+      <div style="font-size:13px;color:var(--bad)">丢分点</div>
+      <ul style="margin:2px 0 8px 18px;padding:0;font-size:13px;color:var(--ink-2);line-height:1.65">
+        ${CLASS_STUDENT.problems.map((item) => `<li>${esc(item)}</li>`).join("")}
+      </ul>
+      <div style="font-size:13px;color:var(--good)">他做对的</div>
+      <ul style="margin:2px 0 0 18px;padding:0;font-size:13px;color:var(--ink-2);line-height:1.65">
+        ${CLASS_STUDENT.strengths.map((item) => `<li>${esc(item)}</li>`).join("")}
+      </ul>
+    </div>
+
+    <button class="btn primary wide" id="startClass" style="margin-top:6px">
+      ${stageIndex === 0 ? "开始上课（60 分钟）" : `从第 ${stageIndex + 1} 段继续`}
+    </button>
+    ${stageIndex > 0 ? `<button class="btn ghost wide" id="resetClass" style="margin-top:8px">重新开始这节课</button>` : ""}
+  `;
+  bindPracticeTabs();
+  document.querySelectorAll('[data-topic]').forEach((node) => {
+    node.addEventListener('click', () => {
+      const cls = classState();
+      cls.topicId = node.dataset.topic;
+      cls.lessonId = "";
+      saveClassDraft({ topicId: cls.topicId, lessonId: "" });
+      renderClassHome();
+    });
+  });
+  $('#startClass').addEventListener('click', () => {
+    classState();
+    state.class.stage = stageIndex;
+    state.class.stageStartedAt = Date.now();
+    if (!state.class.classStartedAt) {
+      state.class.classStartedAt = Date.now();
+      saveClassDraft({ classStartedAt: state.class.classStartedAt });
+    }
+    track("class_start", { stage: CLASS_STAGES[stageIndex].id });
+    renderClassStage();
+  });
+  const reset = $('#resetClass');
+  if (reset) reset.addEventListener('click', () => {
+    localStorage.removeItem(classDraftKey());
+    state.class = null;
+    renderClassHome();
+  });
+}
+
+function goClassStage(index) {
+  const cls = classState();
+  cls.stage = index;
+  cls.stageStartedAt = Date.now();
+  saveClassDraft({ stage: index });
+  track("class_stage", { stage: CLASS_STAGES[index].id, index });
+  renderClassStage();
+}
+
+function renderClassStage() {
+  const cls = classState();
+  const stage = CLASS_STAGES[cls.stage];
+  if (!stage) { renderClassHome(); return; }
+  $('#topKicker').textContent = `CLASS · ${cls.stage + 1}/4`;
+  $('#topTitle').textContent = stage.name;
+  syncLadderVisibility();
+
+  screen().innerHTML = `
+    <div class="countdown">
+      <div>
+        <div class="label">${stage.name} · 建议 ${stage.minutes} 分钟</div>
+        <div class="clock" id="classClock">${String(stage.minutes).padStart(2, "0")}:00</div>
+        <div class="hint" id="classTotal" style="margin-top:2px"></div>
+      </div>
+      <button class="btn ghost small" id="classNext">下一段 ›</button>
+    </div>
+    <div id="classBody"></div>
+  `;
+  $('#classNext').addEventListener('click', () => advanceClassStage(false));
+
+  const body = $('#classBody');
+  const PASS_CRITERIA = {
+    fill: '这一关算过的标准：8 句里写对 4 句（卡住用「先跳过」）。',
+    remix: '这一关算过的标准：8 句里 4 句能用（结构对 + 至少 6 词）。',
+    essay: '这一关算过的标准：两段各开头句原样、合计 ≥40 词；25 分钟到点自动收卷。',
+    mark: '这一关没有及格线：看命中几句、自评和机器差在哪一维。',
+  };
+  if (PASS_CRITERIA[stage.id]) {
+    body.insertAdjacentHTML('beforebegin', `<p class="hint" style="margin:-4px 0 10px">${PASS_CRITERIA[stage.id]}</p>`);
+  }
+  if (stage.id === 'fill') renderClassFill(body, cls);
+  if (stage.id === 'remix') renderClassRemix(body, cls);
+  if (stage.id === 'essay') renderClassEssay(body, cls);
+  if (stage.id === 'mark') renderClassMark(body, cls);
+
+  startClassClock(stage);
+}
+
+/* 每一段一个倒计时；到点只提醒，不强制打断练习 */
+function startClassClock(stage) {
+  const cls = classState();
+  clearInterval(cls.intervalId);
+  const endsAt = cls.stageStartedAt + stage.minutes * 60 * 1000;
+  const tick = () => {
+    const left = Math.max(0, Math.round((endsAt - Date.now()) / 1000));
+    const totalNode = document.getElementById('classTotal');
+    if (totalNode && cls.classStartedAt) {
+      const usedMin = Math.round((Date.now() - cls.classStartedAt) / 60000);
+      const leftMin = Math.max(0, 60 - usedMin);
+      totalNode.textContent = `整节课已用 ${usedMin} 分钟 · 还剩 ${leftMin} 分钟`;
+    }
+    const clock = document.getElementById('classClock');
+    if (clock) {
+      clock.textContent = `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
+      clock.classList.toggle('warn', left <= 60);
+    }
+    if (left <= 0) {
+      clearInterval(cls.intervalId);
+      if (stage.id === 'essay') {
+        toast('时间到，自动收卷', 3000);
+        const submit = document.getElementById('essaySubmit');
+        if (submit) setTimeout(() => submit.click(), 1200);
+      } else {
+        toast('这一段时间到了，可以点「下一段」', 2600);
+      }
+    }
+  };
+  tick();
+  cls.intervalId = setInterval(tick, 1000);
+}
+
+function advanceClassStage(autoSubmit) {
+  const cls = classState();
+  track("class_stage_done", { stage: CLASS_STAGES[cls.stage].id });
+  if (cls.stage >= CLASS_STAGES.length - 1) {
+    goHome();
+    return;
+  }
+  goClassStage(cls.stage + 1);
+}
+
+function markerHits(text, item) {
+  return item.markers.every((pattern) => pattern.test(text || ""));
+}
+
+function classTopicMarkup(compact) {
+  const topic = currentTopic();
+  return `<div class="card flat" style="margin-bottom:12px">
+    <div class="sent-idx">本课题材 · 课堂 60′ 用</div>
+    <div style="font-family:var(--serif);font-size:18px;font-weight:600;margin:4px 0 6px">${esc(topic.title)}</div>
+    ${compact ? '' : `<div class="hint" style="line-height:1.7">${esc(topic.summary)}</div>`}
+    <div class="pill-row" style="margin-top:8px">
+      ${topic.words.map((word) => `<span class="pill">${esc(word)}</span>`).join("")}
+    </div>
+    ${compact ? '' : `<div class="hint" style="margin-top:10px">换题材：</div>
+    <div class="pill-row" style="margin-top:6px">
+      ${CLASS_TOPICS.map((item) => `<button class="pill ${item.id === topic.id ? "good" : ""}" data-topic="${item.id}">${esc(item.title)}</button>`).join("")}
+    </div>`}
+  </div>`;
+}
+
+function bindTopicSwitch() {
+  document.querySelectorAll('[data-topic]').forEach((node) => {
+    node.addEventListener('click', () => {
+      const cls = classState();
+      cls.topicId = node.dataset.topic;
+      cls.lessonId = "";   // 换题材就把成篇素材归位，别停在上一篇
+      saveClassDraft({ topicId: cls.topicId, lessonId: "" });
+      renderClassStage();
+    });
+  });
+}
+
+/* 第一段练：给情境 → 看示范（折叠）→ 自己写一句 */
+function renderClassFill(body, cls) {
+  const filled = SKELETON.filter((item) => markerHits(cls.fill[item.id], item)).length;
+  body.innerHTML = `
+    ${classTopicMarkup(false)}
+    <p class="hint" style="margin-bottom:12px">
+      每张卡先讲情境（中文），点「看示范」给学生看一句完整的，再让他们照着骨架写自己的那句。
+    </p>
+    ${SKELETON.map((item, index) => {
+      const value = cls.fill[item.id] || "";
+      const ok = markerHits(value, item);
+      const topicItem = currentTopic().items[item.id] || {};
+      return `<div class="card" style="${ok ? "border-left:3px solid var(--good)" : ""}">
+        <div class="sent-idx">${String(index + 1).padStart(2, "0")} · ${item.part} · ${item.gesture}</div>
+        <div style="font-size:13.5px;margin:6px 0 8px;color:var(--ink-2)">${esc(topicItem.scene || "")}</div>
+        <div class="pattern-template">${esc(item.template)}</div>
+        <div class="hint" style="margin-top:4px">每个空该填什么：${item.blankHints.map((hint, i) => `<b style="color:var(--accent)">空${i + 1}</b> ${esc(hint)}`).join(" · ")}</div>
+        <div class="hint" style="margin-top:2px">口诀：${esc(item.zh)}</div>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+          <button class="btn small ghost" data-demo="${item.id}">看示范</button>
+          <span class="hint">${esc(item.tip)}</span>
+        </div>
+        <div class="demo-box" id="demo-${item.id}" hidden>
+          <div style="font-family:var(--serif);font-size:15px;color:var(--accent)">${esc(topicItem.demo || "")}</div>
+        </div>
+        <div class="pill-row" style="margin:8px 0">
+          ${(topicItem.banks || []).map((bank) => `<button class="pill" data-bank="${item.id}" data-text="${esc(bank)}">+ ${esc(bank)}</button>`).join("")}
+        </div>
+        <textarea class="write" data-fill="${item.id}" style="min-height:70px"
+          placeholder="照骨架写一句，用上面的词块也行…">${esc(value)}</textarea>
+        <div class="hint" style="margin-top:6px;color:${ok ? "var(--good)" : "var(--ink-3)"}">
+          ${ok ? "✓ 结构对了" : "写完会在这里判结构"}
+        </div>
+      </div>`;
+    }).join("")}
+    <button class="btn primary wide" id="fillDone">${filled}/8 句写对 · 下一段</button>
+    <button class="btn ghost wide" id="fillSkip" style="margin-top:8px">先跳过这一段（老师用）</button>
+  `;
+
+  bindTopicSwitch();
+  body.querySelectorAll('[data-demo]').forEach((node) => {
+    node.addEventListener('click', () => {
+      const box = document.getElementById(`demo-${node.dataset.demo}`);
+      if (!box) return;
+      box.hidden = !box.hidden;
+      node.textContent = box.hidden ? '看示范' : '收起示范';
+    });
+  });
+
+  body.querySelectorAll('[data-bank]').forEach((node) => {
+    node.addEventListener('click', () => {
+      const area = body.querySelector(`[data-fill="${node.dataset.bank}"]`);
+      if (!area) return;
+      const text = node.dataset.text;
+      area.value = area.value ? `${area.value.replace(/\s+$/, '')} ${text}` : text;
+      area.dispatchEvent(new Event('input'));
+    });
+  });
+
+  body.querySelectorAll('[data-fill]').forEach((area) => {
+    area.addEventListener('input', () => {
+      cls.fill[area.dataset.fill] = area.value;
+      saveClassDraft({ fill: cls.fill });
+      const node = area.closest('.card');
+      const item = SKELETON.find((entry) => entry.id === area.dataset.fill);
+      const ok = markerHits(area.value, item);
+      node.style.borderLeft = ok ? '3px solid var(--good)' : '';
+      const hint = node.querySelector('.hint:last-of-type');
+      if (hint) {
+        hint.textContent = ok ? '✓ 结构对了' : '写完会在这里判结构';
+        hint.style.color = ok ? 'var(--good)' : 'var(--ink-3)';
+      }
+    });
+  });
+
+  $('#fillDone').addEventListener('click', () => {
+    const count = SKELETON.filter((item) => markerHits(cls.fill[item.id], item)).length;
+    if (count < 4) { toast(`才写对 ${count} 句，至少 4 句再往下；急的话用下面的「先跳过」`); return; }
+    advanceClassStage();
+  });
+  $('#fillSkip').addEventListener('click', () => advanceClassStage());
+}
+
+/* 第二段练：同一句骨架，换成本篇的人物和场景 */
+function renderClassRemix(body, cls) {
+  const done = SKELETON.filter((item) => markerHits(cls.remix[item.id], item) && countWords(cls.remix[item.id]) >= 6).length;
+  body.innerHTML = `
+    ${classTopicMarkup(true)}
+    <p class="hint" style="margin-bottom:12px">这一次不许照抄模板词：把人物、地点、动作换成本篇的。骨架不动，血肉要新。</p>
+    ${SKELETON.map((item, index) => {
+      const value = cls.remix[item.id] || "";
+      const ok = markerHits(value, item) && countWords(value) >= 6;
+      return `<div class="card" style="${ok ? "border-left:3px solid var(--good)" : ""}">
+        <div class="sent-idx">${String(index + 1).padStart(2, "0")} · ${item.gesture}</div>
+        <div class="hint" style="margin:4px 0 8px">口诀：${esc(item.zh)}</div>
+        <textarea class="write" data-remix="${item.id}" style="min-height:74px"
+          placeholder="用 ${esc((state.lesson && state.lesson.title) || "这篇")} 的人物写一句…">${esc(value)}</textarea>
+        <div class="hint" style="margin-top:6px;color:${ok ? "var(--good)" : "var(--ink-3)"}">
+          ${ok ? "✓ 这句能用" : (markerHits(value, item) ? "结构对了，再写长一点" : `还差：${item.tip}`)}
+        </div>
+      </div>`;
+    }).join("")}
+    <button class="btn primary wide" id="remixDone">${done}/8 句可用 · 去成篇</button>
+    <button class="btn ghost wide" id="remixSkip" style="margin-top:8px">先跳过这一段（老师用）</button>
+  `;
+
+  bindTopicSwitch();
+  body.querySelectorAll('[data-remix]').forEach((area) => {
+    area.addEventListener('input', () => {
+      cls.remix[area.dataset.remix] = area.value;
+      saveClassDraft({ remix: cls.remix });
+      const node = area.closest('.card');
+      const item = SKELETON.find((entry) => entry.id === area.dataset.remix);
+      const ok = markerHits(area.value, item) && countWords(area.value) >= 6;
+      node.style.borderLeft = ok ? '3px solid var(--good)' : '';
+    });
+  });
+
+  $('#remixDone').addEventListener('click', () => {
+    const count = SKELETON.filter((item) => markerHits(cls.remix[item.id], item) && countWords(cls.remix[item.id]) >= 6).length;
+    if (count < 4) { toast(`才 ${count} 句能用，至少 4 句；急的话用下面的「先跳过」`); return; }
+    advanceClassStage();
+  });
+  $('#remixSkip').addEventListener('click', () => advanceClassStage());
+}
+
+/* 第三段：直接两段成篇，素材可选 */
+function renderClassEssay(body, cls) {
+  const options = [state.lesson].concat(state.practiceLessons).filter(Boolean);
+  // 默认用「本节题材」对应的那道题，而不是永远落在学习篇
+  const topicLessonId = currentTopic().lessonId;
+  const chosen = options.find((lesson) => lesson.id === cls.lessonId)
+    || options.find((lesson) => lesson.id === topicLessonId)
+    || options[0];
+  body.innerHTML = `
+    <div style="display:flex;gap:8px;overflow-x:auto;margin-bottom:12px" id="essayPicker">
+      ${options.map((lesson) => `<button class="btn small ${lesson.id === chosen.id ? "primary" : "ghost"}" data-pick="${lesson.id}">
+        ${esc((lesson.source || lesson.title || "").slice(0, 18))}
+      </button>`).join("")}
+    </div>
+    <div style="display:flex;gap:6px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
+      <span class="hint">提示：</span>
+      ${[['full','全程（骨架+词块）'],['skeleton','只给骨架'],['none','完全独立']].map(([level, label]) => `
+        <button class="pill ${(cls.hintLevel || 'skeleton') === level ? 'good' : ''}" data-hint="${level}">${label}</button>`).join("")}
+      <button class="pill" id="openHints">看提示</button>
+    </div>
+    <div id="essayText" class="card flat"></div>
+    <div class="card">
+      <div class="sent-idx">第一段</div>
+      <textarea class="write" id="classP1" style="min-height:120px" placeholder="从给定段首句开始…">${esc(cls.essayP1 || chosen.openings.p1)}</textarea>
+    </div>
+    <div class="card">
+      <div class="sent-idx">第二段</div>
+      <textarea class="write" id="classP2" style="min-height:120px" placeholder="从给定段首句开始…">${esc(cls.essayP2 || chosen.openings.p2)}</textarea>
+    </div>
+    <div class="hint" style="text-align:right;margin-bottom:10px">合计 <b id="classWc" style="color:var(--accent)">0</b> 词</div>
+    <div class="card">
+      <div class="sent-idx">交卷前自评（30 秒，可跳过）</div>
+      <div class="hint" style="margin:2px 0 8px">先自己打，交卷后跟机器对照——差 ≥2 的地方才是盲区。</div>
+      ${SELF_DIMS.map((dim) => `
+        <div class="self-row">
+          <span class="self-name">${dim.name}</span>
+          <span class="hint" style="flex:1">${dim.hint}</span>
+          <span class="self-btns" data-dim="${dim.id}">
+            ${[0, 1, 2].map((score) => `<button class="${(cls.selfEval || {})[dim.id] === score ? "on" : ""}" data-score="${score}">${score}</button>`).join("")}
+          </span>
+        </div>`).join("")}
+      <div class="hint" style="margin-top:6px">合计 <b id="selfTotal" style="color:var(--accent)">${selfTotal(cls)}</b> / 12</div>
+    </div>
+    <button class="btn primary wide" id="essaySubmit">交卷，看批改</button>
+  `;
+
+  const paintText = () => {
+    const host = $('#essayText');
+    host.innerHTML = `
+      <div class="sent-idx">${esc(chosen.source || "本篇")} · ${chosen.wordCount || ""} 词</div>
+      ${chosen.paragraphs.map((para) => `<p class="practice-text">${esc(para.en)}</p>`).join("")}
+      <div class="quote-line">${esc(chosen.openings.p1)}</div>
+      <div class="quote-line">${esc(chosen.openings.p2)}</div>`;
+  };
+  paintText();
+
+  const refreshWc = () => {
+    const total = countWords($('#classP1').value) + countWords($('#classP2').value);
+    $('#classWc').textContent = total;
+  };
+  refreshWc();
+
+  ['#classP1', '#classP2'].forEach((selector) => {
+    $(selector).addEventListener('input', () => {
+      cls.essayP1 = $('#classP1').value;
+      cls.essayP2 = $('#classP2').value;
+      saveClassDraft({ essayP1: cls.essayP1, essayP2: cls.essayP2 });
+      refreshWc();
+    });
+  });
+
+  body.querySelectorAll('[data-hint]').forEach((node) => {
+    node.addEventListener('click', () => {
+      cls.hintLevel = node.dataset.hint;
+      saveClassDraft({ hintLevel: cls.hintLevel });
+      track('class_hint', { level: cls.hintLevel });
+      body.querySelectorAll('[data-hint]').forEach((other) => {
+        other.classList.toggle('good', other.dataset.hint === cls.hintLevel);
+      });
+      toast(cls.hintLevel === 'none' ? '这一轮完全靠自己写' : `提示：${node.textContent.trim()}`);
+    });
+  });
+
+  const hintButton = body.querySelector('#openHints');
+  if (hintButton) hintButton.addEventListener('click', () => openHintSheet(cls));
+
+  body.querySelectorAll('[data-pick]').forEach((node) => {
+    node.addEventListener('click', () => {
+      cls.lessonId = node.dataset.pick;
+      cls.essayP1 = "";
+      cls.essayP2 = "";
+      saveClassDraft({ lessonId: cls.lessonId, essayP1: "", essayP2: "" });
+      goClassStage(2);
+    });
+  });
+
+  body.querySelectorAll('[data-dim] [data-score]').forEach((node) => {
+    node.addEventListener('click', () => {
+      const dimId = node.parentElement.dataset.dim;
+      cls.selfEval = Object.assign({}, cls.selfEval || {});
+      cls.selfEval[dimId] = Number(node.dataset.score);
+      saveClassDraft({ selfEval: cls.selfEval });
+      node.parentElement.querySelectorAll('button').forEach((other) => {
+        other.classList.toggle('on', other === node);
+      });
+      const totalNode = document.getElementById('selfTotal');
+      if (totalNode) totalNode.textContent = selfTotal(cls);
+    });
+  });
+
+  $('#essaySubmit').addEventListener('click', () => submitClassEssay(chosen));
+}
+
+/* 写的时候随时能看提示——梯度就缓在这里 */
+function openHintSheet(cls) {
+  const level = cls.hintLevel || 'skeleton';
+  const topic = currentTopic();
+  const rows = SKELETON.map((item, index) => {
+    const topicItem = topic.items[item.id] || {};
+    return `<div style="margin-bottom:12px">
+      <div class="sent-idx">${String(index + 1).padStart(2, "0")} · ${item.gesture}</div>
+      <div class="hint" style="margin:2px 0 4px">口诀：${esc(item.zh)}</div>
+      <div class="pattern-template">${esc(item.template)}</div>
+      ${level === 'full' ? `
+        <div style="font-family:var(--serif);font-size:13.5px;color:var(--accent);margin-top:6px">${esc(topicItem.demo || '')}</div>
+        <div class="pill-row" style="margin-top:6px">${(topicItem.banks || []).map((bank) => `<span class="pill">${esc(bank)}</span>`).join("")}</div>
+      ` : ''}
+    </div>`;
+  }).join("");
+  openSheet(`
+    <h3 class="card-title">句型提示 · ${esc(topic.title)}</h3>
+    <p class="hint">${level === 'full' ? '骨架 + 示范 + 词块，写完就合上。' : '只给骨架，词要自己想。'}</p>
+    ${rows}
+    <button class="btn primary wide" onclick="closeSheet()" style="margin-top:10px">合上，继续写</button>
+  `);
+  track('class_hint_open', { level });
+}
+
+function selfTotal(cls) {
+  const marks = cls.selfEval || {};
+  return SELF_DIMS.reduce((sum, dim) => sum + (Number(marks[dim.id]) || 0), 0);
+}
+
+function selfBand(total) {
+  if (total >= 10) return "21–25";
+  if (total >= 8) return "16–20";
+  if (total >= 6) return "11–15";
+  if (total >= 4) return "6–10";
+  return "1–5";
+}
+
+/* 自评六维 ↔ 机器四维的对应关系（机器只有内容/语言/结构/字数） */
+const SELF_TO_MACHINE = {
+  cohere: "内容", content: "内容", flow: "结构", grammar: "语言", words: "语言", form: "字数",
+};
+
+function selfCompareMarkup(cls) {
+  const marks = cls.selfEval || {};
+  const hasAny = SELF_DIMS.some((dim) => marks[dim.id] != null);
+  if (!hasAny) return "";
+  const result = cls.result;
+  const machine = {};
+  if (result && result.scores) result.scores.forEach((row) => { machine[row.name] = Math.round((row.value / row.max) * 2); });
+  const rows = SELF_DIMS.map((dim) => {
+    const mine = Number(marks[dim.id]);
+    const ref = machine[SELF_TO_MACHINE[dim.id]];
+    const gap = (mine != null && ref != null) ? Math.abs(mine - ref) : null;
+    return `<div class="cmp-row ${gap >= 2 ? "gap" : ""}">
+      <span>${dim.name}</span>
+      <span class="center">${mine != null ? mine : "—"}</span>
+      <span class="center">${ref != null ? ref : "—"}</span>
+      <span class="center">${gap != null ? gap : ""}</span>
+    </div>`;
+  }).join("");
+  const total = selfTotal(cls);
+  return `<div class="card">
+    <div class="sent-idx">我先自评 vs 机器</div>
+    <div style="font-family:var(--serif);font-size:22px;font-weight:600;margin:4px 0 2px">
+      我评 ${total} / 12 → ${selfBand(total)} 档
+      ${result ? `<span class="hint">· 机器 ${result.band}（${result.bandLabel}）</span>` : ""}
+    </div>
+    <div class="cmp-head"><span>维度</span><span class="center">我评</span><span class="center">机器</span><span class="center">差</span></div>
+    ${rows}
+    <div class="hint" style="margin-top:6px">机器只有「内容/语言/结构/字数」四维，一个机器分可能对两个自评维；差 ≥2 标红，就是下次要盯的地方。</div>
+  </div>`;
+}
+
+async function submitClassEssay(chosen) {
+  const cls = classState();
+  const p1 = $('#classP1').value.trim();
+  const p2 = $('#classP2').value.trim();
+  const words = countWords(p1) + countWords(p2);
+  if (words < 40) { toast('不到 40 词，再写几句'); return; }
+  screen().innerHTML = `<div class="card flat"><span class="spinner"></span>正在批改…</div>`;
+  let result = null;
+  try {
+    result = await requestReview(chosen.id, p1, p2);
+  } catch (error) { result = null; }
+  cls.result = result;
+  saveClassDraft({ result, essayP1: p1, essayP2: p2 });
+  track('class_essay', {
+    lesson: chosen.id, words,
+    band: result && result.band ? result.band : 0,
+    hits: SKELETON.filter((item) => markerHits(p1 + ' ' + p2, item)).length,
+  });
+  goClassStage(3);
+}
+
+/* 第四段：批改 + 八句命中表 */
+function renderClassMark(body, cls) {
+  const essay = (cls.essayP1 || '') + ' ' + (cls.essayP2 || '');
+  const hits = SKELETON.map((item) => ({ item, hit: markerHits(essay, item) }));
+  const hitCount = hits.filter((entry) => entry.hit).length;
+  body.innerHTML = `
+    <div class="card">
+      <div class="sent-idx">八句骨架命中</div>
+      <div style="font-family:var(--serif);font-size:26px;font-weight:600;margin:6px 0">${hitCount} / 8</div>
+      <div class="hint">考场上一篇 150 词的文章，能稳稳用上 4–5 句就够亮眼了；8 句全塞进去会像模板。</div>
+      <div class="pill-row" style="margin-top:10px">
+        ${hits.map((entry) => `<span class="pill ${entry.hit ? "good" : ""}">${entry.hit ? "✓" : "·"} ${esc(entry.item.gesture)}</span>`).join("")}
+      </div>
+    </div>
+    ${selfCompareMarkup(cls)}
+    ${cls.result ? reviewMarkup(cls.result) : '<div class="card flat">这次批改没连上，分数先不看，命中表仍可用。</div>'}
+    <div style="display:flex;gap:8px;margin-top:16px">
+      <button class="btn primary" style="flex:1" id="classAgain">再练一节</button>
+      <button class="btn ghost" style="flex:1" id="classHome">回首页</button>
+    </div>
+  `;
+  $('#classAgain').addEventListener('click', () => {
+    localStorage.removeItem(classDraftKey());
+    state.class = null;
+    renderClassHome();
+  });
+  $('#classHome').addEventListener('click', () => {
+    state.mode = 'study';
+    goHome();
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* 01 读原文                                                           */
+/* ------------------------------------------------------------------ */
+function renderRead() {
+  const lesson = state.lesson;
+  const done = isDone('read');
+  const keySentences = lesson.sentences.filter((sentence) => sentence.key);
+  screen().innerHTML = `
+    <p class="lede">先别急着写。读的时候盯三件事：谁在现场、他最怕什么、原文埋了什么没交代完。</p>
+
+    <div style="display:flex;gap:8px;margin-bottom:14px;align-items:center">
+      <button class="btn ghost" id="zhToggle">中英对照</button>
+      ${AUDIO_AVAILABLE ? '<button class="btn ghost" id="playAll">▶ 连读全文</button>' : ''}
+      ${accentSwitchMarkup()}
+    </div>
+
+    <div class="nowbar" id="nowBar" hidden></div>
+
+    <article id="article">
+      ${lesson.paragraphs.map((para) => `
+        <p class="para-en">${esc(para.en)}</p>
+        <p class="para-zh">${esc(para.zh)}</p>
+      `).join('')}
+    </article>
+
+    <h2 class="section">重点句 · 加粗的这几句要背下来</h2>
+    <p class="hint" style="margin:-4px 0 10px">点在任意一个词上，就只读那个词——跟读到「每个字」。</p>
+    <div id="keyList">
+      ${keySentences.map((sentence) => `
+        <div class="keysent" data-key="${sentence.id}">
+          <div class="keysent-text">${wordsMarkup(sentence)}</div>
+          <div class="keysent-actions">
+            <button class="btn small" data-act="keyspeak" data-id="${sentence.id}">▶ 整句</button>
+            <span class="hint">${esc(sentence.zh)}</span>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+
+    <h2 class="section">题目给的两个段首句</h2>
+    <div class="quote-line">${esc(lesson.openings.p1)}</div>
+    <div class="quote-line">${esc(lesson.openings.p2)}</div>
+    <p class="hint" style="margin-top:8px">这两句必须原样放进两段开头，不能改写。</p>
+
+    <button class="btn ${done ? 'ghost' : 'primary'} wide" id="readDone" style="margin-top:20px">
+      ${done ? '已读完 · 去做拆解' : '我读完了，下一步'}
+    </button>
+    <p class="hint" style="text-align:center;margin-top:8px">这一关只认一件事：你把全文读完了。点上面这个按钮就算过。</p>
+  `;
+
+  bindAccentSwitch();
+
+  $('#zhToggle').addEventListener('click', () => {
+    document.body.classList.toggle('show-zh');
+    $('#zhToggle').classList.toggle('primary');
+    $('#zhToggle').classList.toggle('ghost');
+  });
+
+  const playAllButton = $('#playAll');
+  if (playAllButton) playAllButton.addEventListener('click', () => playWholeText());
+
+  screen().querySelectorAll('[data-act="keyspeak"]').forEach((node) => {
+    node.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const holder = node.closest('.keysent');
+      playSentence(node.dataset.id, holder);
+    });
+  });
+  bindWordTaps(screen());
+
+  $('#readDone').addEventListener('click', () => {
+    patchProgress('read', { done: true, finishedAt: Date.now() });
+    toast('第一关过了');
+    goLevel(1);
+  });
+}
+
+/* 连读全文：一句一句播，播放条显示当前句 + 词级高亮。
+   为什么不在正文段落里高亮：段落里的句子跟课件里的句子不是逐字一样的切片，
+   硬贴会把文字弄乱。播放条单独开一条，读的时候眼睛跟着条走。 */
+async function playWholeText() {
+  const sentences = state.lesson.sentences;
+  const bar = $('#nowBar');
+  const button = $('#playAll');
+  if (!bar) return;
+  stopPlaying();
+  bar.hidden = false;
+  for (let index = 0; index < sentences.length; index++) {
+    const sentence = sentences[index];
+    bar.innerHTML = `
+      <div class="nowbar-main">
+        <div class="nowbar-meta">第 ${index + 1} / ${sentences.length} 句${sentence.key ? ' · 重点句' : ''}</div>
+        <div class="nowbar-text">${wordsMarkup(sentence)}</div>
+      </div>
+      <button class="btn small ghost" id="nowStop">停</button>`;
+    $('#nowStop').addEventListener('click', () => {
+      stopPlaying();
+      bar.hidden = true;
+      if (button) button.textContent = '▶ 连读全文';
+    });
+    if (button) button.textContent = `▶ 连读中 ${index + 1}/${sentences.length}`;
+    bindWordTaps(bar);
+    await playSentence(sentence.id, bar);
+    if (bar.hidden) return; // 用户按了停
+  }
+  bar.hidden = true;
+  if (button) button.textContent = '▶ 连读全文';
+}
+
+/* ------------------------------------------------------------------ */
+/* 02 拆结构                                                           */
+/* ------------------------------------------------------------------ */
+function renderAnalysis() {
+  const lesson = state.lesson;
+  const saved = levelState('analysis');
+  const answers = saved.answers || Array(lesson.analysis.length).fill(-1);
+  const submitted = !!saved.submitted;
+
+  screen().innerHTML = `
+    <p class="lede">6 道题，答错也能继续——重点是让你先看清楚「续写要兑现什么」。</p>
+    <div id="quiz">
+      ${lesson.analysis.map((item, qi) => `
+        <div class="q" data-q="${qi}">
+          <div class="q-title">${qi + 1}. ${esc(item.q)}</div>
+          ${item.options.map((opt, oi) => {
+            const picked = answers[qi] === oi;
+            const right = submitted && oi === item.answer;
+            const wrong = submitted && picked && oi !== item.answer;
+            const cls = ['opt', picked ? 'picked' : '', right ? 'right' : '', wrong ? 'wrong' : ''].join(' ');
+            return `<div class="${cls}" data-q="${qi}" data-o="${oi}">
+              <div class="mark">${right ? '✓' : wrong ? '✕' : String.fromCharCode(65 + oi)}</div>
+              <div>${esc(opt)}</div>
+            </div>`;
+          }).join('')}
+          ${submitted ? `<div class="why">${esc(item.why)}</div>` : ''}
+        </div>
+      `).join('')}
+    </div>
+    <button class="btn primary wide" id="submitQuiz" style="margin-top:8px">
+      ${submitted ? '看懂了 · 去复述' : '交卷看解析'}
+    </button>
+  `;
+
+  if (!submitted) {
+    screen().querySelectorAll('.opt').forEach((node) => {
+      node.addEventListener('click', () => {
+        const qi = Number(node.dataset.q);
+        answers[qi] = Number(node.dataset.o);
+        patchProgress('analysis', { answers });
+        renderAnalysis();
+      });
+    });
+    $('#submitQuiz').addEventListener('click', () => {
+      const unanswered = answers.filter((a) => a < 0).length;
+      if (unanswered > 0) { toast(`还有 ${unanswered} 题没选`); return; }
+      const correct = answers.filter((a, i) => a === lesson.analysis[i].answer).length;
+      patchProgress('analysis', { answers, submitted: true, correct, done: true });
+      toast(`答对 ${correct}/${lesson.analysis.length}`);
+      renderAnalysis();
+    });
+    return;
+  }
+
+  // 交卷后：展示「线索清单」，这是拆解真正的产出
+  $('#submitQuiz').addEventListener('click', () => goLevel(2));
+  const list = screen().querySelector('#quiz');
+  const extra = document.createElement('div');
+  extra.innerHTML = `
+    <h2 class="section">拆解结果（背下来再写）</h2>
+    <div class="card flat">
+      ${(state.lesson.analysisZh || []).map((item) => `
+        <div style="margin-bottom:10px">
+          <div style="font-size:13px;color:var(--accent);margin-bottom:2px">${esc(item.title)}</div>
+          <div style="font-size:13px;color:var(--ink-2)">${esc(item.text)}</div>
+        </div>
+      `).join('')}
+    </div>`;
+  list.parentNode.insertBefore(extra, list.nextSibling);
+}
+
+/* ------------------------------------------------------------------ */
+/* 03 逐句跟读                                                          */
+/* ------------------------------------------------------------------ */
+function renderShadow() {
+  const lesson = state.lesson;
+  const saved = levelState('shadow');
+  const passed = saved.passed || {};
+  const total = lesson.sentences.length;
+  const passedCount = lesson.sentences.filter((s) => (passed[s.id] || 0) >= 3).length;
+
+  screen().innerHTML = `
+    <div class="shadow-head">
+      <div class="shadow-count"><b>${passedCount}</b> / ${total} 句过关</div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="btn ghost" id="shadowHelp">练法</button>
+      </div>
+    </div>
+    <div class="shadow-sub">
+      <span class="hint">每句：听一遍 → 录一遍 → 对着听，3 遍才算过。</span>
+      ${accentSwitchMarkup()}
+    </div>
+    <div id="sentList">
+      ${lesson.sentences.map((sentence, index) => sentenceCard(sentence, index, passed[sentence.id] || 0)).join('')}
+    </div>
+    <button class="btn primary wide" id="shadowDone" style="margin-top:14px">回练习阶梯</button>
+  `;
+
+  bindSentenceCards();
+  bindAccentSwitch();
+
+  $('#shadowHelp').addEventListener('click', () => {
+    openSheet(`
+      <h3 class="card-title">跟读三步</h3>
+      <p class="lede">1. 点「听」——注意句子在哪里重读、在哪里停。</p>
+      <p class="lede">2. 点「录音」——跟着刚听到的节奏说一遍。录完自动停。</p>
+      <p class="lede">3. 点「对比」——先放原声、再放你自己。听两个差别：重音位置、连读、尾音。</p>
+      <p class="hint">不需要一次说对。三遍的意思是：第一遍找节奏，第二遍纠正，第三遍说顺。</p>
+      <p class="hint" style="margin-top:10px">录音环境：<b style="color:var(--accent)">${recorderLabel()}</b></p>
+      <p class="hint">如果哪一句没出声，点下面这个自检——它会从第 1 句放到第 18 句，<br>放不出来的会当场报出来（句号 + 原因）。</p>
+      <button class="btn ghost wide" id="audioSelfCheck" style="margin-top:8px">播放自检（18 句）</button>
+      <button class="btn primary wide" onclick="closeSheet()" style="margin-top:8px">知道了</button>
+    `);
+  });
+
+  const selfCheck = $('#audioSelfCheck');
+  if (selfCheck) selfCheck.addEventListener('click', () => runAudioSelfCheck());
+
+  $('#shadowDone').addEventListener('click', () => {
+    if (passedCount >= total) patchProgress('shadow', { passed, done: true });
+    goHome();
+  });
+}
+
+function sentenceCard(sentence, index, passCount) {
+  const dots = [1, 2, 3].map((n) => `<span class="dot ${passCount >= n ? 'on' : ''}"></span>`).join('');
+  return `<div class="sent ${sentence.key ? 'key' : ''}" id="sent-${sentence.id}" data-sent="${sentence.id}">
+    <div class="sent-idx">${String(index + 1).padStart(2, '0')}${sentence.key ? ' · 重点句' : ''}</div>
+    <div class="sent-en">${wordsMarkup(sentence)}</div>
+    <div class="sent-zh">${esc(sentence.zh)}</div>
+    <div class="sent-actions">
+      <button class="btn" data-act="listen" data-id="${sentence.id}">▶ 听</button>
+      <button class="btn rec" data-act="record" data-id="${sentence.id}">● 录音</button>
+      <button class="btn ghost" data-act="compare" data-id="${sentence.id}">对比</button>
+      <div class="dots">${dots}</div>
+    </div>
+  </div>`;
+}
+
+function bindSentenceCards() {
+  screen().querySelectorAll('[data-act]').forEach((node) => {
+    node.addEventListener('click', () => {
+      const id = node.dataset.id;
+      const act = node.dataset.act;
+      const card = document.getElementById(`sent-${id}`);
+      if (act === 'listen') playSentence(id, card);
+      if (act === 'compare') compareModel(id);
+      if (act === 'record') toggleRecording(id, node);
+    });
+  });
+  bindWordTaps(screen());
+}
+
+/* ------------------------------------------------------------------ */
+/* 播放器：词级高亮 + 点词重读（这就是「练到哪个字，哪个字变色」）        */
+/* ------------------------------------------------------------------ */
+const player = { audio: null, raf: 0, spans: [], owner: null };
+
+function wordTimings(sentenceId) {
+  if (!state.timings) return null;
+  const bank = state.timings[currentAccent()] || state.timings.us;
+  const entry = bank && bank[sentenceId];
+  return entry ? entry.words : null;
+}
+
+/* 一句英文 → 一堆可点、可变色的词 span；没有时间轴就退回纯文本 */
+function wordsMarkup(sentence) {
+  const words = wordTimings(sentence.id);
+  if (!words || !words.length) return `<span class="plain">${esc(sentence.en)}</span>`;
+  return '<span class="words">' + words.map(([word, start, end], index) =>
+    `<span class="w" data-sid="${sentence.id}" data-i="${index}" ` +
+    `data-s="${start}" data-e="${end}">${esc(word)}</span>`).join(' ') + '</span>';
+}
+
+function bindWordTaps(root) {
+  if (!root) return;
+  root.querySelectorAll('.w').forEach((span) => {
+    span.addEventListener('click', (event) => {
+      event.stopPropagation();
+      playWord(span.dataset.sid, Number(span.dataset.i), root);
+    });
+  });
+}
+
+function stopPlaying() {
+  if (player.audio) {
+    player.audio.pause();
+    player.audio = null;
+  }
+  if (player.raf) {
+    cancelAnimationFrame(player.raf);
+    player.raf = 0;
+  }
+  document.querySelectorAll('.w.on').forEach((node) => node.classList.remove('on'));
+  document.querySelectorAll('.w.done').forEach((node) => node.classList.remove('done'));
+}
+
+function lightWords(spans, milliseconds) {
+  let active = -1;
+  spans.forEach((span, index) => {
+    const start = Number(span.dataset.s);
+    const end = Number(span.dataset.e);
+    if (milliseconds >= start && milliseconds <= end) active = index;
+  });
+  spans.forEach((span, index) => {
+    span.classList.toggle('on', index === active);
+    span.classList.toggle('done', active >= 0 && index < active);
+  });
+}
+
+/* 播一句；返回 Promise 在播完/被打断时 resolve。
+   untilMs 有值时播到那个词结束就停（点词重读用）。 */
+function playSentence(sentenceId, root, untilMs) {
+  // 单文件版没有音频：说清楚为什么没声音，别让人以为坏了
+  if (!AUDIO_AVAILABLE) {
+    toast("单文件版不带音频；线上版可以听示范", 2600);
+    return Promise.resolve(false);
+  }
+  stopPlaying();
+  const audio = audioEngine();
+  audio.src = audioUrl(sentenceId);
+  audio.load();
+  player.audio = audio;
+  player.spans = root ? Array.from(root.querySelectorAll(`.w[data-sid="${sentenceId}"]`)) : [];
+
+  return new Promise((resolve) => {
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      if (player.audio === audio) stopPlaying();
+      resolve();
+    };
+
+    const tick = () => {
+      if (player.audio !== audio) { resolve(); return; }
+      const ms = audio.currentTime * 1000;
+      lightWords(player.spans, ms);
+      if (untilMs && ms >= untilMs) { audio.pause(); finish(); return; }
+      if (audio.ended) { finish(); return; }
+      player.raf = requestAnimationFrame(tick);
+    };
+
+    audio.onended = finish;
+    audio.onerror = () => { finish(); };
+    audio.play().then(() => {
+      player.raf = requestAnimationFrame(tick);
+    }).catch((error) => {
+      // 静音策略挡了：说清楚，别假装在读
+      if (String(error && error.name) === "NotAllowedError") {
+        toast("浏览器挡住了自动播放，点一下页面再按「听」", 3200);
+      }
+      finish();
+    });
+  });
+}
+
+/* 点词：只读这一个词，读完停住 */
+function playWord(sentenceId, wordIndex, root) {
+  const spans = Array.from(root.querySelectorAll(`.w[data-sid="${sentenceId}"]`));
+  const span = spans[wordIndex];
+  if (!span) return;
+  const start = Number(span.dataset.s);
+  const end = Number(span.dataset.e);
+  stopPlaying();
+  const audio = audioEngine();
+  audio.src = audioUrl(sentenceId);
+  audio.load();
+  player.audio = audio;
+  player.spans = spans;
+  audio.onerror = () => stopPlaying();
+  const startPlayback = () => {
+    audio.currentTime = Math.max(0, start / 1000 - 0.02);
+    audio.play().then(() => {
+      const tick = () => {
+        if (player.audio !== audio) return;
+        const ms = audio.currentTime * 1000;
+        lightWords(spans, ms);
+        if (ms > end + 60) { audio.pause(); stopPlaying(); return; }
+        player.raf = requestAnimationFrame(tick);
+      };
+      player.raf = requestAnimationFrame(tick);
+    }).catch(() => {
+      toast("浏览器挡住了自动播放，点一下页面再点词", 3000);
+      stopPlaying();
+    });
+  };
+  // 同一个 src 已经加载过时不会再触发 loadedmetadata，所以先看 readyState
+  if (audio.readyState >= 1) startPlayback();
+  else audio.addEventListener("loadedmetadata", startPlayback, { once: true });
+}
+
+/* 主题：默认「羊皮卷」白天版；夜读只是给晚上用的备选，不再是默认 */
+function currentTheme() {
+  return localStorage.getItem("xuxie:theme") === "night" ? "night" : "day";
+}
+
+function applyTheme() {
+  const night = currentTheme() === "night";
+  document.body.classList.toggle("night", night);
+  const button = document.getElementById("themeBtn");
+  if (button) {
+    button.textContent = night ? "☀" : "☾";
+    button.setAttribute("aria-label", night ? "切回羊皮卷白天" : "切到夜读");
+  }
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", night ? "#17130F" : "#F3E8D2");
+}
+
+function toggleTheme() {
+  localStorage.setItem("xuxie:theme", currentTheme() === "night" ? "day" : "night");
+  applyTheme();
+}
+
+function currentAccent() {
+  return localStorage.getItem("xuxie:accent") === "uk" ? "uk" : "us";
+}
+
+function setAccent(accent) {
+  localStorage.setItem("xuxie:accent", accent);
+  state.shadow.modelDuration = 0;
+}
+
+function accentSuffix() {
+  return currentAccent() === "uk" ? ".uk" : "";
+}
+
+/* 音频版本：换语音引擎/重生成音频时改这个数字，
+   否则手机会一直用缓存里的旧音（服务端给音频设了 1 天缓存）。 */
+const AUDIO_VERSION = "2";
+
+function audioUrl(id) {
+  // 线上版 AUDIO_BASE="./" → 同源相对路径 audio/…；在线服务端 AUDIO_BASE 为 null → 仍走 /audio/…
+  return `${AUDIO_BASE || "/"}audio/${state.lesson.id}/${id}${accentSuffix()}.mp3?v=${AUDIO_VERSION}`;
+}
+
+/* 全站共用一个 <audio>。
+   为什么不用「每句 new Audio()」：手机上每新建一个 element 都要重新拿一次播放许可，
+   安卓 Chrome / 微信内嵌浏览器里，连读播到第三四句就会被静音策略卡掉——
+   表现就是「有的句子没读出来」。共用一个 element，只在第一次触摸时解锁一次。 */
+let sharedAudio = null;
+
+function audioEngine() {
+  if (!sharedAudio) {
+    sharedAudio = new Audio();
+    sharedAudio.preload = "auto";
+    sharedAudio.setAttribute("playsinline", "");
+  }
+  return sharedAudio;
+}
+
+/* 用户第一次点屏幕时播一个 0.01 秒静音，把播放许可拿到手 */
+function unlockAudioOnce() {
+  const engine = audioEngine();
+  if (engine.dataset.unlocked === "1") return;
+  const silent = new Audio("data:audio/mp3;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4Ljc2LjEwMAAAAAAAAAAAAAAA//tQxAADB8AhSmxhIIEVCSiRoAAAAAABJRU5ErkJggg==");
+  silent.play().then(() => {
+    silent.pause();
+    engine.dataset.unlocked = "1";
+  }).catch(() => { /* 拿不到就算了，下一次手势再试 */ });
+}
+
+function accentSwitchMarkup() {
+  return `<div class="seg" data-accent-switch>
+    <button data-accent="us" class="${currentAccent() === "us" ? "on" : ""}">美音</button>
+    <button data-accent="uk" class="${currentAccent() === "uk" ? "on" : ""}">英音</button>
+  </div>`;
+}
+
+function bindAccentSwitch() {
+  screen().querySelectorAll("[data-accent-switch] [data-accent]").forEach((node) => {
+    node.addEventListener("click", () => {
+      if (node.dataset.accent === currentAccent()) return;
+      stopPlaying();
+      setAccent(node.dataset.accent);
+      toast(currentAccent() === "uk" ? "换成英音（标准英式）" : "换成美音（通用美式）");
+      // 两种口音的音频长度不一样，时间轴也得跟着重算一次
+      goLevel(state.levelIndex);
+    });
+  });
+}
+
+function compareModel(id) {
+  const own = state.shadow.recordings[id];
+  if (!own) { toast('这句还没有你自己的录音'); return; }
+  const card = document.getElementById(`sent-${id}`);
+  // 先放原声（带词级高亮），再放自己那遍——这样对比时眼睛也有落点
+  playSentence(id, card).then(() => {
+    if (own.src) {
+      own.currentTime = 0;
+      own.play().catch(() => {});
+    }
+  });
+}
+
+/* 录音有三种环境，能力不一样，得分开处理：
+ *   native —— App 内 WebView，有 window.ElsaRecorder（原生 MediaRecorder）
+ *   web    —— https 或 localhost 的浏览器（非安全上下文里 navigator.mediaDevices 根本不存在）
+ *   none   —— http 打开的普通浏览器：录不了，直接说清楚原因
+ */
+function recorderLabel() {
+  const capability = recorderCapability();
+  if (capability === "native") return "App 原生录音（可用）";
+  if (capability === "web") return "浏览器录音（https/localhost，可用）";
+  return "不可用：http 页面拿不到麦克风，请用 0.37.0 的 App 打开";
+}
+
+function recorderCapability() {
+  if (window.ElsaRecorder) return "native";
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) return "web";
+  return "none";
+}
+
+function currentSentenceDurationMs(id) {
+  const timing = wordTimings(id);
+  return timing && timing.length ? timing[timing.length - 1][2] : 4500;
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function startNativeRecording() {
+  const bridge = window.ElsaRecorder;
+  const started = String(bridge.start());
+  if (started.startsWith("err:permission")) {
+    bridge.requestPermission();
+    return { error: "先允许麦克风权限，再点一次录音" };
+  }
+  if (!started.startsWith("ok")) return { error: started };
+  return {
+    stop: async () => {
+      bridge.stop();
+      for (let attempt = 0; attempt < 40; attempt++) {
+        await sleep(200);
+        const status = JSON.parse(bridge.status() || "{}");
+        if (status.ready || status.error) {
+          if (status.error) throw new Error(status.error);
+          break;
+        }
+      }
+      const base64 = bridge.readAudioBase64();
+      if (!base64) throw new Error("没有拿到录音数据");
+      return new Audio(`data:audio/mp4;base64,${base64}`);
+    },
+  };
+}
+
+async function startWebRecording() {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  const recorder = new MediaRecorder(stream);
+  const chunks = [];
+  recorder.addEventListener("dataavailable", (event) => {
+    if (event.data && event.data.size > 0) chunks.push(event.data);
+  });
+  recorder.start();
+  return {
+    stop: () => new Promise((resolve) => {
+      recorder.addEventListener("stop", () => {
+        stream.getTracks().forEach((track) => track.stop());
+        const blob = new Blob(chunks, { type: chunks[0] ? chunks[0].type : "audio/webm" });
+        resolve(new Audio(URL.createObjectURL(blob)));
+      }, { once: true });
+      recorder.stop();
+    }),
+  };
+}
+
+async function toggleRecording(id, button) {
+  const session = state.shadow.session;
+
+  // 正在录这一句 → 停
+  if (session && session.id === id) {
+    clearTimeout(session.autoStop);
+    await finishShadowRecording(session);
+    return;
+  }
+  if (session) { toast("先把上一句录完"); return; }
+
+  const capability = recorderCapability();
+  if (capability === "none") {
+    toast("网页是 http 打开的，浏览器不给麦克风；请用 App 打开（工具页 → 续写练习）", 4200);
+    return;
+  }
+
+  let recorder;
+  try {
+    recorder = capability === "native" ? startNativeRecording() : await startWebRecording();
+  } catch (error) {
+    toast("录音起不来：" + (error.message || "拿不到麦克风"), 3200);
+    return;
+  }
+  if (recorder.error) { toast(recorder.error, 3200); return; }
+
+  const card = document.getElementById(`sent-${id}`);
+  if (card) card.classList.add("recording");
+  button.classList.add("on");
+  button.textContent = "■ 停止";
+
+  const autoStop = setTimeout(() => { finishShadowRecording(state.shadow.session); },
+    Math.max(2500, currentSentenceDurationMs(id) + 1600));
+  state.shadow.session = { id, recorder, autoStop, button };
+}
+
+async function finishShadowRecording(session) {
+  if (!session || !state.shadow.session) return;
+  state.shadow.session = null;
+  clearTimeout(session.autoStop);
+
+  const card = document.getElementById(`sent-${session.id}`);
+  if (card) card.classList.remove("recording");
+  session.button.classList.remove("on");
+  session.button.textContent = "● 录音";
+
+  let audio;
+  try {
+    audio = await session.recorder.stop();
+  } catch (error) {
+    toast("这句没录上：" + (error.message || "重录一遍"), 3200);
+    return;
+  }
+
+  const previous = state.shadow.recordings[session.id];
+  if (previous && previous.src && previous.src.startsWith("blob:")) URL.revokeObjectURL(previous.src);
+  state.shadow.recordings[session.id] = audio;
+
+  const passed = Object.assign({}, levelState("shadow").passed || {});
+  passed[session.id] = Math.min(3, (passed[session.id] || 0) + 1);
+  patchProgress("shadow", { passed });
+
+  if (card) {
+    card.classList.add("passed");
+    const dots = card.querySelector(".dots");
+    if (dots) dots.innerHTML = [1, 2, 3]
+      .map((n) => `<span class="dot ${passed[session.id] >= n ? "on" : ""}"></span>`).join("");
+  }
+  // 埋点：录到音了没有、走的哪条路（native / web）——真机验收靠它，不靠嘴说
+  track("recording_done", {
+    sentence: session.id,
+    pass: passed[session.id],
+    via: recorderCapability(),
+    seconds: Math.round(currentSentenceDurationMs(session.id) / 1000),
+  });
+  toast(passed[session.id] >= 3 ? `第 ${passed[session.id]} 遍 · 这句过了` : `第 ${passed[session.id]} 遍 · 再来两遍`);
+  refreshShadowCounter();
+}
+
+/* 播放自检：一句一句放，放不出来的当场报第几句，别让人猜 */
+async function runAudioSelfCheck() {
+  const sentences = state.lesson.sentences;
+  closeSheet();
+  toast("开始自检，18 句要一分多钟", 2600);
+  for (let index = 0; index < sentences.length; index++) {
+    const sentence = sentences[index];
+    const card = document.getElementById(`sent-${sentence.id}`);
+    if (card) card.scrollIntoView({ block: "center", behavior: "smooth" });
+    const started = await playSentence(sentence.id, card || screen());
+    const engine = audioEngine();
+    if (engine.error) {
+      toast(`第 ${index + 1} 句放不出来（错误码 ${engine.error.code}）`, 4000);
+      return;
+    }
+    if (!started && !engine.currentTime) {
+      toast(`第 ${index + 1} 句没开始播（可能被静音策略挡了，点一下页面再试）`, 4000);
+      return;
+    }
+  }
+  toast("18 句都放出来了", 2600);
+}
+
+function refreshShadowCounter() {
+  const passed = levelState('shadow').passed || {};
+  const total = state.lesson.sentences.length;
+  const count = state.lesson.sentences.filter((s) => (passed[s.id] || 0) >= 3).length;
+  const label = screen().querySelector('.shadow-count b');
+  if (label) label.textContent = count;
+  const doneButton = $('#shadowDone');
+  if (doneButton) {
+    if (count >= total) {
+      doneButton.disabled = false;
+      doneButton.classList.remove('ghost');
+      doneButton.classList.add('primary');
+      doneButton.textContent = '全部过关 · 去复述';
+    } else {
+      doneButton.textContent = `还差 ${total - count} 句`;
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 04 口头复述                                                          */
+/* ------------------------------------------------------------------ */
+function renderRetell() {
+  const lesson = state.lesson;
+  const saved = levelState('retell');
+  const cues = [
+    { zh: 'Daniel 答应了祖父什么？条件是什么？', en: 'He promised to give the envelope to Mrs. Lee after the first November rain.' },
+    { zh: '雨里发生了什么？信怎么了？', en: 'He fell at the corner and the envelope slipped through a hole in his pocket.' },
+    { zh: '他发现信丢了以后做了什么？', en: 'He rode back and searched every puddle, but nobody stopped to help.' },
+    { zh: '他在门口看到了谁？', en: 'At number sixty-five he saw an old woman with a wooden box on her knees.' },
+    { zh: '信封为什么在她手里？', en: 'She had picked it up from the road and kept it, waiting for someone to come.' },
+  ];
+  screen().innerHTML = `
+    <p class="lede">看中文，用英文说 30 秒。不写，只说——这一步是把句子从「看得懂」变成「说得出」。</p>
+    <div class="card">
+      ${cues.map((cue, index) => `
+        <div style="display:flex;gap:10px;margin-bottom:12px">
+          <div class="step-badge" style="width:24px;height:24px;font-size:11px">${index + 1}</div>
+          <div>
+            <div style="font-size:14px">${esc(cue.zh)}</div>
+            <div class="hint" style="margin-top:2px">说不上来就看一眼：${esc(cue.en)}</div>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+
+    <div class="card flat">
+      <h3 class="card-title">录音自评</h3>
+      <p class="hint">录一遍，回放。只要听得出「时态没用错、句子没断」就算过。</p>
+      <div class="sent-actions" style="margin-top:12px">
+        <button class="btn rec" id="retellRec">● 开始录音</button>
+        <button class="btn ghost" id="retellPlay" ${saved.hasAudio ? '' : 'disabled'}>▶ 听自己</button>
+      </div>
+      <div class="pill-row" id="ratingRow" style="margin-top:14px">
+        ${[1, 2, 3].map((n) => `<button class="pill ${saved.rating === n ? 'good' : ''}" data-rate="${n}">
+          ${['说得很卡', '能说完，有错', '说顺了'][n - 1]}</button>`).join('')}
+      </div>
+    </div>
+
+    <button class="btn ${saved.done ? 'ghost' : 'primary'} wide" id="retellDone" style="margin-top:6px">
+      ${saved.done ? '已复述 · 去仿写' : '复述完了，下一步'}
+    </button>
+  `;
+
+  $('#retellRec').addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+
+    // 正在录 → 停
+    if (state.retell && state.retell.recorder) {
+      clearTimeout(state.retell.autoStop);
+      const session = state.retell;
+      state.retell = null;
+      button.classList.remove('on');
+      try {
+        const audio = await session.recorder.stop();
+        if (state.shadow.retellAudio && String(state.shadow.retellAudio.src).startsWith('blob:')) {
+          URL.revokeObjectURL(state.shadow.retellAudio.src);
+        }
+        state.shadow.retellAudio = audio;
+        button.textContent = '● 重录';
+        const play = $('#retellPlay');
+        if (play) play.disabled = false;
+        patchProgress('retell', { hasAudio: true });
+        audio.play().catch(() => {});
+      } catch (error) {
+        button.textContent = '● 开始录音';
+        toast('复述没录上：' + (error.message || '再试一次'), 3200);
+      }
+      return;
+    }
+
+    const capability = recorderCapability();
+    if (capability === 'none') {
+      toast('网页是 http 打开的，浏览器不给麦克风；请用 App 打开（工具页 → 续写练习）', 4200);
+      return;
+    }
+
+    let recorder;
+    try {
+      recorder = capability === 'native' ? startNativeRecording() : await startWebRecording();
+    } catch (error) {
+      toast('录音起不来：' + (error.message || '拿不到麦克风'), 3200);
+      return;
+    }
+    if (recorder.error) { toast(recorder.error, 3200); return; }
+
+    button.classList.add('on');
+    button.textContent = '■ 停止（录音中，最长 45 秒）';
+    const autoStop = setTimeout(async () => {
+      if (!state.retell) return;
+      button.click();
+    }, 45000);
+    state.retell = { recorder, autoStop };
+  });
+
+  $('#retellPlay').addEventListener('click', () => {
+    if (state.shadow.retellAudio) state.shadow.retellAudio.play();
+    else toast('先录一遍');
+  });
+
+  $('#ratingRow').querySelectorAll('[data-rate]').forEach((node) => {
+    node.addEventListener('click', () => {
+      patchProgress('retell', { rating: Number(node.dataset.rate) });
+      renderRetell();
+    });
+  });
+
+  $('#retellDone').addEventListener('click', () => {
+    patchProgress('retell', { done: true });
+    goLevel(4);
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* 05 句式仿写                                                          */
+/* ------------------------------------------------------------------ */
+function renderPatterns() {
+  const lesson = state.lesson;
+  const saved = levelState('patterns');
+  const texts = saved.texts || {};
+  const filled = lesson.patterns.filter((p) => countWords(texts[p.id] || '') >= 4).length;
+
+  screen().innerHTML = `
+    <p class="lede">五个句式，一个写一句。写的是你自己的句子，不是抄例句——这一步决定你续写里有没有高级句。</p>
+    ${lesson.patterns.map((pattern, index) => `
+      <div class="card">
+        <div class="sent-idx">句式 ${index + 1} · ${esc(pattern.name)}</div>
+        <div class="pattern-template">${esc(pattern.template)}</div>
+        <div class="hint">${esc(pattern.zh)}</div>
+        <div class="pattern-example">${esc(pattern.example)}</div>
+        <textarea class="write" data-pattern="${pattern.id}" placeholder="用这个句式写一句关于 Daniel 的句子…">${esc(texts[pattern.id] || '')}</textarea>
+        <div class="hint" style="margin-top:6px">${esc(pattern.hint)}</div>
+      </div>
+    `).join('')}
+    <button class="btn ${filled >= 5 ? 'primary' : 'ghost'} wide" id="patternsDone">
+      ${filled >= 5 ? '五句都写了 · 去接龙' : `还差 ${5 - filled} 句`}
+    </button>
+  `;
+
+  screen().querySelectorAll('[data-pattern]').forEach((area) => {
+    area.addEventListener('input', () => {
+      const next = Object.assign({}, levelState('patterns').texts || {});
+      next[area.dataset.pattern] = area.value;
+      patchProgress('patterns', { texts: next });
+      const count = lesson.patterns.filter((p) => countWords(next[p.id] || '') >= 4).length;
+      const button = $('#patternsDone');
+      button.textContent = count >= 5 ? '五句都写了 · 去接龙' : `还差 ${5 - count} 句`;
+      button.classList.toggle('primary', count >= 5);
+      button.classList.toggle('ghost', count < 5);
+    });
+  });
+
+  $('#patternsDone').addEventListener('click', () => {
+    const count = lesson.patterns.filter((p) => countWords((texts[p.id] || '')) >= 4).length;
+    if (count < 5) { toast('五句都要写，哪怕很简单'); return; }
+    patchProgress('patterns', { done: true });
+    goLevel(5);
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* 06 接龙                                                             */
+/* ------------------------------------------------------------------ */
+function renderChain() {
+  const lesson = state.lesson;
+  const saved = levelState('chain');
+  const texts = saved.texts || {};
+  const filled = lesson.chain.filter((c) => countWords(texts[c.id] || '') >= 3).length;
+
+  screen().innerHTML = `
+    <p class="lede">不要一次写一整段。一句一句往下接：写完一句，看一眼上一句，再写下一句。</p>
+    <div class="quote-line" style="margin-bottom:16px">${esc(lesson.openings.p1)}</div>
+    ${lesson.chain.map((cue, index) => `
+      <div class="card">
+        <div class="sent-idx">第 ${index + 1} 句</div>
+        <div style="font-size:13.5px;margin:4px 0 8px">${esc(cue.prompt)}</div>
+        <input class="write" data-chain="${cue.id}" value="${esc(texts[cue.id] || '')}" placeholder="一句英文…">
+        ${index > 0 && texts[lesson.chain[index - 1].id] ? `<div class="hint" style="margin-top:8px">上一句：${esc(texts[lesson.chain[index - 1].id])}</div>` : ''}
+      </div>
+    `).join('')}
+    <button class="btn ${filled >= lesson.chain.length ? 'primary' : 'ghost'} wide" id="chainDone">
+      ${filled >= lesson.chain.length ? '接完了 · 去成篇' : `还差 ${lesson.chain.length - filled} 句`}
+    </button>
+    <button class="btn ghost wide" id="chainToWrite" style="margin-top:8px">把这几句拼成草稿</button>
+  `;
+
+  screen().querySelectorAll('[data-chain]').forEach((input) => {
+    input.addEventListener('input', () => {
+      const next = Object.assign({}, levelState('chain').texts || {});
+      next[input.dataset.chain] = input.value;
+      patchProgress('chain', { texts: next });
+    });
+    input.addEventListener('blur', () => renderChain());
+  });
+
+  $('#chainDone').addEventListener('click', () => {
+    const count = lesson.chain.filter((c) => countWords((levelState('chain').texts || {})[c.id] || '') >= 3).length;
+    if (count < lesson.chain.length) { toast('四句都写，才能拼成段'); return; }
+    patchProgress('chain', { done: true });
+    goLevel(6);
+  });
+
+  $('#chainToWrite').addEventListener('click', () => {
+    const pieces = lesson.chain.map((c) => (texts[c.id] || '').trim()).filter(Boolean);
+    const draft = pieces.join(' ');
+    const write = levelState('write');
+    patchProgress('write', { p1: write.p1 || (lesson.openings.p1 + ' ' + draft) });
+    goLevel(6);
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* 07 两段成篇                                                          */
+/* ------------------------------------------------------------------ */
+function renderWrite() {
+  const lesson = state.lesson;
+  const saved = levelState('write');
+  const p1 = saved.p1 || lesson.openings.p1;
+  const p2 = saved.p2 || lesson.openings.p2;
+  const total = countWords(p1) + countWords(p2);
+
+  screen().innerHTML = `
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+      <div class="step-badge" style="background:var(--gold-soft);color:var(--gold)">25′</div>
+      <div class="hint" style="flex:1">建议 25 分钟写两段；写不完美也要写完。</div>
+      <div class="timer" id="timerLabel">0:00</div>
+    </div>
+
+    <div class="card">
+      <div class="sent-idx">第一段 · 段首句已给</div>
+      <textarea class="write" id="p1" style="min-height:120px">${esc(p1)}</textarea>
+      <div class="wc">第一段 <b id="wc1">${countWords(p1)}</b> 词</div>
+    </div>
+
+    <div class="card">
+      <div class="sent-idx">第二段 · 段首句已给</div>
+      <textarea class="write" id="p2" style="min-height:120px">${esc(p2)}</textarea>
+      <div class="wc">第二段 <b id="wc2">${countWords(p2)}</b> 词</div>
+    </div>
+
+    <div class="card flat" style="display:flex;align-items:center;justify-content:space-between">
+      <div>
+        <div style="font-size:14px">合计 <b id="wcTotal" style="color:var(--gold)">${total}</b> 词</div>
+        <div class="hint">目标 130–170 词</div>
+      </div>
+      <button class="btn primary" id="toReview">交卷批改</button>
+    </div>
+  `;
+
+  startWritingTimer();
+
+  ['p1', 'p2'].forEach((key, index) => {
+    const area = document.getElementById(key);
+    area.addEventListener('input', () => {
+      const words = countWords(area.value);
+      document.getElementById(`wc${index + 1}`).textContent = words;
+      const other = key === 'p1' ? countWords($('#p2').value) : countWords($('#p1').value);
+      document.getElementById('wcTotal').textContent = words + other;
+      patchProgress('write', { [key]: area.value });
+    });
+  });
+
+  $('#toReview').addEventListener('click', () => {
+    const bodyP1 = $('#p1').value.trim();
+    const bodyP2 = $('#p2').value.trim();
+    if (countWords(bodyP1 + ' ' + bodyP2) < 60) {
+      toast('至少写到 60 词再交，不然批改没意义');
+      return;
+    }
+    patchProgress('write', { p1: bodyP1, p2: bodyP2, done: true, seconds: elapsedWritingSeconds() });
+    stopWritingTimer();
+    goLevel(7);
+  });
+}
+
+function startWritingTimer() {
+  stopWritingTimer();
+  const base = levelState('write').seconds || 0;
+  const startedAt = Date.now();
+  state.timer.startedAt = startedAt;
+  state.timer.base = base;
+  const tick = () => {
+    const label = $('#timerLabel');
+    if (!label) return;
+    const seconds = base + (Date.now() - startedAt) / 1000;
+    label.textContent = formatClock(seconds);
+    label.classList.toggle('warn', seconds > 25 * 60);
+  };
+  tick();
+  state.timer.intervalId = setInterval(tick, 1000);
+}
+
+function elapsedWritingSeconds() {
+  if (!state.timer.startedAt) return levelState('write').seconds || 0;
+  return Math.round((state.timer.base || 0) + (Date.now() - state.timer.startedAt) / 1000);
+}
+
+function stopWritingTimer() {
+  if (state.timer.intervalId) clearInterval(state.timer.intervalId);
+  state.timer.intervalId = 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* 08 批改                                                             */
+/* ------------------------------------------------------------------ */
+async function renderReview() {
+  const lesson = state.lesson;
+  const write = levelState('write');
+  const saved = levelState('review');
+  const result = saved.result;
+
+  screen().innerHTML = `
+    <p class="lede">先跑机器自检（秒回、能解释），再决定要不要 AI 精批（更像老师，10–30 秒）。</p>
+    <div id="reviewBody">
+      ${result ? reviewMarkup(result) : `
+        <div class="card flat" style="text-align:center;padding:26px">
+          <div class="hint">还没有批改结果</div>
+        </div>
+      `}
+    </div>
+    <div style="display:flex;gap:8px;margin-top:14px">
+      <button class="btn primary" style="flex:1" id="runLocal">
+        ${result ? '重新自检' : '开始自检'}
+      </button>
+      <button class="btn ghost" style="flex:1" id="runDeep">AI 精批</button>
+    </div>
+    <div id="deepBox" style="margin-top:14px">${saved.deep ? deepMarkup(saved.deep) : ''}</div>
+    <button class="btn ghost wide" id="backToWrite" style="margin-top:20px">回去改一稿</button>
+  `;
+
+  $('#backToWrite').addEventListener('click', () => goLevel(6));
+
+  $('#runLocal').addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    button.innerHTML = '<span class="spinner"></span>正在自检';
+    try {
+      const data = await requestReview(lesson.id, write.p1, write.p2);
+      if (!data.ok) throw new Error(data.error || '自检失败');
+      patchProgress('review', { result: data, done: true });
+      renderReview();
+    } catch (error) {
+      toast('自检没跑起来：' + error.message, 3200);
+      button.disabled = false;
+      button.textContent = '重试自检';
+    }
+  });
+
+  $('#runDeep').addEventListener('click', async () => {
+    const box = $('#deepBox');
+    box.innerHTML = `<div class="card flat"><span class="spinner"></span>AI 正在读你的两段（通常 10–30 秒，退出这页也没关系）</div>`;
+    try {
+      const response = await fetch('/api/deep-review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lessonId: lesson.id, text1: write.p1, text2: write.p2 }),
+      });
+      const data = await response.json();
+      if (!data.ok) throw new Error(data.error || '提交失败');
+      pollDeepReview(data.jobId);
+    } catch (error) {
+      box.innerHTML = `<div class="card flat">精批没起来：${esc(error.message)}</div>`;
+    }
+  });
+
+  if (saved.jobId && saved.deep && saved.deep.status === 'running') pollDeepReview(saved.jobId);
+}
+
+function reviewMarkup(result) {
+  return `
+    <div class="score-hero">
+      <div class="score-num">${result.band}</div>
+      <div class="score-band"><b>落档 ${esc(result.bandLabel)}</b>机器自检分（满分 25）</div>
+    </div>
+    <p class="lede">${esc(result.summary)}</p>
+
+    <div class="card">
+      <div class="bars">
+        ${result.scores.map((s) => `
+          <div class="bar-row">
+            <span>${esc(s.name)}</span>
+            <span class="bar"><i style="width:${Math.round((s.value / s.max) * 100)}%"></i></span>
+            <span style="text-align:right">${s.value}</span>
+          </div>`).join('')}
+      </div>
+      <div class="hint" style="margin-top:12px">${esc(result.disclaimer)}</div>
+    </div>
+
+    ${result.highlights.length ? `
+      <div class="card flat">
+        <div class="sent-idx">做到了</div>
+        <div class="pill-row">
+          ${result.highlights.map((h) => `<span class="pill good">${esc(h)}</span>`).join('')}
+        </div>
+      </div>` : ''}
+
+    <h2 class="section">先改这几条</h2>
+    ${result.issues.length === 0 ? '<div class="card flat">没有硬问题。下一步：把两个动作句换成非谓语，结尾加一句回扣。</div>' : ''}
+    ${result.issues.map((issue) => `
+      <div class="issue ${issue.level === 'better' ? 'better' : ''}">
+        <div class="issue-title">${issue.level === 'must' ? '必须先改 · ' : '可以更好 · '}${esc(issue.title)}</div>
+        <div class="issue-detail">${esc(issue.detail)}</div>
+        <div class="issue-fix">${esc(issue.fix)}</div>
+      </div>
+    `).join('')}
+
+    ${result.sentenceNotes.length ? `
+      <h2 class="section">逐句</h2>
+      <div class="card">
+        ${result.sentenceNotes.map((note) => `
+          <div style="margin-bottom:10px">
+            <div style="font-family:var(--serif);font-size:14px;color:var(--text-2)">${note.index}. ${esc(note.text)}</div>
+            <div class="hint">${note.notes.map(esc).join(' · ')}</div>
+          </div>
+        `).join('')}
+      </div>` : ''}
+  `;
+}
+
+/* 只认三种 markdown：**粗体**、行首 #、空行分段。
+   模型回的是给人看的批改，不做完整 markdown 渲染，免得样式被它带跑。 */
+function renderMiniMarkdown(text) {
+  return esc(text || '')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/^#{1,3}\s*(.+)$/gm, '<strong>$1</strong>');
+}
+
+function deepMarkup(deep) {
+  if (!deep) return '';
+  if (deep.status === 'running') return `<div class="card flat"><span class="spinner"></span>AI 还在读…</div>`;
+  if (deep.status === 'error') return `<div class="card flat">精批失败：${esc(deep.text)}</div>`;
+  return `<h2 class="section">AI 精批${deep.engine ? ' · ' + esc(deep.engine) : ''}</h2>
+    <div class="card"><div class="markdown">${renderMiniMarkdown(deep.text)}</div></div>`;
+}
+
+async function pollDeepReview(jobId) {
+  patchProgress('review', { jobId });
+  for (let attempt = 0; attempt < 60; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 4000));
+    try {
+      const response = await fetch(`/api/deep-review/${jobId}`);
+      const data = await response.json();
+      if (!data.ok) continue;
+      if (data.status !== 'running') {
+        patchProgress('review', { deep: data, jobId: '' });
+        $('#deepBox').innerHTML = deepMarkup(data);
+        return;
+      }
+    } catch (e) { /* 网络抖动继续等 */ }
+  }
+  toast('AI 还没回，稍后回到这一页会自动取回');
+}
+
+/* ------------------------------------------------------------------ */
+/* 浮层                                                                */
+/* ------------------------------------------------------------------ */
+function openSheet(html) {
+  $('#sheetInner').innerHTML = html;
+  $('#sheet').hidden = false;
+  $('#sheet').addEventListener('click', (event) => {
+    if (event.target.id === 'sheet') closeSheet();
+  }, { once: true });
+}
+
+function closeSheet() { $('#sheet').hidden = true; }
+window.closeSheet = closeSheet;
+
+/* ------------------------------------------------------------------ */
+/* 启动                                                                */
+/* ------------------------------------------------------------------ */
+/* ------------------------------------------------------------------ */
+/* 埋点：运营要的是「谁、多久、卡在哪」，只发数字，不发作文正文           */
+/* ------------------------------------------------------------------ */
+const telemetry = {
+  sessionId: Math.random().toString(36).slice(2, 10),
+  sessionStart: 0,
+  levelEnteredAt: 0,
+  levelEnteredName: "",
+  sentSessionEnd: false,
+};
+
+function track(type, extra) {
+  if (OFFLINE) return;
+  try {
+    const payload = Object.assign({
+      device: state.deviceId,
+      sessionId: telemetry.sessionId,
+      mode: state.mode || "study",
+      type,
+    }, extra || {});
+    fetch("/api/event", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      keepalive: true,
+    }).catch(() => {});
+  } catch (error) { /* 埋点不能影响练习 */ }
+}
+
+function startSessionTracking() {
+  telemetry.sessionStart = Date.now();
+  track("session_start", {
+    ua: navigator.userAgent.slice(0, 60),
+    recorder: typeof recorderCapability === "function" ? recorderCapability() : "unknown",
+    secure: window.isSecureContext,
+  });
+  const finishSession = () => {
+    if (telemetry.sentSessionEnd) return;
+    telemetry.sentSessionEnd = true;
+    const seconds = Math.round((Date.now() - telemetry.sessionStart) / 1000);
+    track("session_end", { seconds });
+  };
+  window.addEventListener("pagehide", finishSession);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") finishSession();
+  });
+}
+
+/* 进出关卡各记一笔，时长 = 离开 - 进入 */
+function trackLevelEnter(index) {
+  if (telemetry.levelEnteredName && telemetry.levelEnteredAt) {
+    track("level_leave", {
+      level: telemetry.levelEnteredName,
+      seconds: Math.round((Date.now() - telemetry.levelEnteredAt) / 1000),
+    });
+  }
+  const level = LEVELS[index];
+  if (!level) {
+    telemetry.levelEnteredName = "";
+    telemetry.levelEnteredAt = 0;
+    return;
+  }
+  telemetry.levelEnteredName = level.id;
+  telemetry.levelEnteredAt = Date.now();
+  track("level_enter", { level: level.id });
+}
+
+function deviceId() {
+  let id = localStorage.getItem('xuxie:device');
+  if (!id) {
+    id = 'dev-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+    localStorage.setItem('xuxie:device', id);
+  }
+  return id;
+}
+
+async function boot() {
+  const fallback = document.getElementById("bootFallback");
+  if (fallback) fallback.style.display = "none";   // 脚本跑起来了，兜底内容就不该占屏
+  state.deviceId = deviceId();
+  document.addEventListener("pointerdown", unlockAudioOnce, { once: true, passive: true });
+  applyTheme();
+  startSessionTracking();
+  const themeButton = document.getElementById("themeBtn");
+  if (themeButton) themeButton.addEventListener("click", toggleTheme);
+  if (OFFLINE) {
+    // 单文件：课件全在文件里，不联网
+    const lessons = (window.XUXIE_OFFLINE.lessons || []);
+    state.practiceLessons = lessons.filter((item) => item.mode === "practice");
+    state.lesson = lessons.find((item) => item.mode !== "practice") || lessons[0];
+    if (STUDENT && STUDENT.lessonId) {
+      const own = lessons.find((item) => item.id === STUDENT.lessonId);
+      if (own) state.lesson = own;
+    }
+    state.timings = null;
+  } else {
+    try {
+      const response = await fetch('/api/lessons');
+      const data = await response.json();
+      state.practiceLessons = (data.lessons || []).filter((item) => item.mode === "practice");
+      const studyLessons = (data.lessons || []).filter((item) => item.mode !== "practice");
+      const lessonId = (studyLessons[0] && studyLessons[0].id) || (data.lessons[0] && data.lessons[0].id) || 'lesson-001';
+      const lessonResponse = await fetch(`/api/lesson/${lessonId}`);
+      const lessonData = await lessonResponse.json();
+      state.lesson = lessonData.lesson;
+    } catch (error) {
+      screen().innerHTML = '<div class="card">课件加载不出来，检查是不是连不上 Mac。</div>';
+      return;
+    }
+  }
+
+  // 词级时间轴（跟读高亮用）：单文件版没有，线上版从同源 audio/ 取；拿不到就退回纯文本，不影响练习
+  if (AUDIO_AVAILABLE) {
+    try {
+      const timingsResponse = await fetch(`${AUDIO_BASE || "/"}audio/${state.lesson.id}/timings.json`);
+      state.timings = timingsResponse.ok ? await timingsResponse.json() : null;
+    } catch (error) {
+      state.timings = null;
+    }
+  }
+
+  // 本地进度优先，服务端补缺（换手机/清缓存也能接上）
+  try {
+    const local = JSON.parse(localStorage.getItem(progressKey()) || '{}');
+    state.progress = local;
+  } catch (e) { state.progress = {}; }
+
+  if (!OFFLINE) fetch(`/api/progress?device=${encodeURIComponent(state.deviceId)}`)
+    .then((r) => r.json())
+    .then((data) => {
+      if (!data.ok) return;
+      const remote = (data.progress && data.progress[state.lesson.id]) || {};
+      Object.keys(remote).forEach((key) => {
+        if (key === 'updatedAt') return;
+        if (state.progress[key] == null) state.progress[key] = remote[key];
+      });
+      if (state.levelIndex < 0) { renderLadder(); }
+    })
+    .catch(() => {});
+
+  $('#backBtn').addEventListener('click', goHome);
+  goHome();
+}
+
+boot();
+
+</script>
+</body>
+</html>
